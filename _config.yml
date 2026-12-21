@@ -1,5 +1,5 @@
-title: Joshua Valle | Developer Portfolio
-description: Joshua Valle's developer portfolio, covering AI implementation, workflow automation, data projects, and full-stack systems.
+title: Joshua Valle
+description: Joshua Valle builds software, automations and the systems that connect them. Projects, experience and contact.
 baseurl: "/devfolio"
 url: "https://jvalle11.github.io"
 
@@ -7,6 +7,8 @@ sass:
   style: compressed
 
 exclude:
+  - tools
+  - README.md
   - design-qa.md
   - imgs
   - assets/media/archive/originals

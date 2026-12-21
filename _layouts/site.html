@@ -1,0 +1,125 @@
+{% assign profile = site.data.profile %}{% assign projects = site.data.projects.featured %}
+<!doctype html>
+<html lang="en" data-view="page" data-lights="on">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#d6d6d2">
+  <title>{{ site.title }}</title>
+  <meta name="description" content="{{ site.description | escape }}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ site.title | escape }}">
+  <meta property="og:description" content="{{ site.description | escape }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <meta property="og:image" content="{{ '/assets/media/social.jpg' | absolute_url }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="{{ '/assets/media/favicon.png' | relative_url }}">
+  <link rel="preload" as="font" type="font/woff2" href="{{ '/assets/fonts/host-grotesk-latin.woff2' | relative_url }}" crossorigin>
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+  <script>
+    // Pick the view before first paint. The 3D build is the default; people who ask
+    // their device for less motion get the plain page and can still switch.
+    (() => {
+      let saved = null;
+      try { saved = localStorage.getItem('jv-view'); } catch (e) {}
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.documentElement.dataset.view = saved || (calm ? 'page' : 'scene');
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="scrim" aria-hidden="true"></div>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header class="bar">
+    <a class="brand" href="#intro">{{ profile.name }}</a>
+    <nav aria-label="Main">
+      <a href="#delivery">Work</a>
+      <a href="#experience">Experience</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <button type="button" class="view" data-view-toggle><span class="in-scene">Page view</span><span class="in-page">3D view</span></button>
+  </header>
+
+  <main id="main">
+    <section id="intro">
+      <h1>{{ profile.name }}</h1>
+      <p class="lead">{{ profile.headline }}</p>
+      <p class="cue" data-scene-only>Scroll to build</p>
+    </section>
+
+    <section id="about">
+      <h2>About</h2>
+      <p>{{ profile.about }}</p>
+      <dl class="facts">
+        {% for s in site.data.capabilities %}<div><dt>{{ s[0] }}</dt><dd>{{ s[1] }}</dd></div>{% endfor %}
+      </dl>
+    </section>
+
+    {% for p in projects %}
+    <section id="{{ p.id }}" class="project">
+      <h2>{{ p.title }}</h2>
+      <p>{{ p.summary }}</p>
+      {% if p.link %}<p class="links"><button type="button" class="text" data-open="setup" data-scene-only>Photos and drive video</button><a href="{{ p.link[1] }}" target="_blank" rel="noreferrer">{{ p.link[0] }}</a></p>{% endif %}
+      {% if p.steps %}<dl class="facts" data-page-only>{% for s in p.steps %}<div><dt>{{ s[0] }}</dt><dd>{{ s[1] }}</dd></div>{% endfor %}</dl>{% endif %}
+      {% if p.facts %}<dl class="facts" data-page-only>{% for s in p.facts %}<div><dt>{{ s[0] }}</dt><dd>{{ s[1] }}</dd></div>{% endfor %}</dl>{% endif %}
+      {% include media.html project=p.id %}
+    </section>
+    {% endfor %}
+
+    <section id="experience">
+      <h2>Experience</h2>
+      <ol class="roles">
+        {% for r in site.data.experience %}
+        <li{% if r.stick %} data-role data-now="{{ r.current | default: false }}"{% else %} data-page-only{% endif %}>
+          <strong data-company>{{ r.company }}</strong>
+          <span data-title>{{ r.title }}</span>
+          <time data-dates>{{ r.dates }}</time>
+          <p data-page-only>{{ r.summary }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+      <h3 data-page-only>Education and certificates</h3>
+      <ul class="roles creds">
+        {% for c in site.data.credentials.credentials %}
+        <li{% unless c.type == 'education' %} data-page-only{% endunless %}><strong>{{ c.name }}</strong><span>{{ c.issuer }}</span><time>{{ c.display_date }}</time></li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section id="contact">
+      <div>
+        <h2>Get in touch</h2>
+        <ul class="ways">
+          <li><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></li>
+          <li><a href="{{ profile.github_url }}" target="_blank" rel="noreferrer">GitHub</a></li>
+          <li><a href="{{ profile.linkedin_url }}" target="_blank" rel="noreferrer">LinkedIn</a></li>
+        </ul>
+      </div>
+      <form {% if site.preview_mode %}data-preview{% else %}action="https://formspree.io/f/movdzpdd" method="post"{% endif %} data-contact>
+        <label for="c-name">Name</label>
+        <input id="c-name" name="name" autocomplete="name" required>
+        <label for="c-email">Email</label>
+        <input id="c-email" name="email" type="email" autocomplete="email" required>
+        <label for="c-message">Message</label>
+        <textarea id="c-message" name="message" rows="4" required></textarea>
+        <input type="hidden" name="_subject" value="Portfolio message for Joshua Valle">
+        <button type="submit">Send message</button>
+        <p role="status" data-status></p>
+      </form>
+      <p class="foot">© {{ 'now' | date: '%Y' }} {{ profile.name }}</p>
+    </section>
+  </main>
+
+  <nav class="steps" aria-label="Chapters" data-scene-only></nav>
+
+  <dialog id="viewer" aria-label="Project media">
+    <div class="frame"></div>
+    <div class="tools"><p></p><button type="button" data-prev>Previous</button><button type="button" data-next>Next</button><button type="button" data-close>Close</button></div>
+  </dialog>
+  <script type="application/json" id="media-data">[{% for m in site.data.projects.media %}{"id":{{ m.id | jsonify }},"image":{{ m.image | jsonify }},"video":{{ m.video | jsonify }},"project":{{ m.project | jsonify }},"caption":{{ m.caption | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}]</script>
+  <script type="module" src="{{ '/assets/js/main.js' | relative_url }}"></script>
+</body>
+</html>

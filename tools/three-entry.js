@@ -8,5 +8,7 @@ export { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Ob
 export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+export { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+export { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 export { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 export { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';

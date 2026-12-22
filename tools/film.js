@@ -15,6 +15,7 @@ const FRAMES = 250, LENGTH = 37.35, OUT = `${__dirname}/../assets/media/film`;
   // picture below is there for taller screens.
   await page.addStyleTag({ content: 'main{bottom:99px!important}' });
   await page.evaluate(() => __scene().refit());
+  await page.waitForFunction(() => __scene().car === 'lexus', null, { polling: 200, timeout: 60000 });
   // Pictures load a little ahead of the moment they appear.
   for (let t = 0; t < LENGTH; t += 2) { await page.evaluate((x) => { __scene().still(x); }, t); await page.waitForTimeout(250); }
   for (let i = Number(part); i < FRAMES; i += Number(parts)) {

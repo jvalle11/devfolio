@@ -55,6 +55,13 @@ const checks = {
       expect('section', await root(p, 'at'), 'experience'); await p.waitForTimeout(1500);
     }
   }],
+  'the Lexus loads': [PHONE, null, async (p) => {
+    await started(p, 'lite'); await until(p, () => __scene().car); expect('car', await p.evaluate(() => __scene().car), 'lexus');
+  }],
+  'the Lexus file is missing': [DESKTOP, null, async (p) => {
+    await started(p, 'full'); await until(p, () => __scene().car); expect('car', await p.evaluate(() => __scene().car), 'stand-in');
+    await p.click('.steps a[href="#telemetry"]'); await at(p, 'telemetry');
+  }, (p) => p.route('**/*.glb', (r) => r.abort())],
   'privacy browser that blanks pixel reads': [DESKTOP, () => { WebGL2RenderingContext.prototype.readPixels = () => {}; WebGLRenderingContext.prototype.readPixels = () => {}; }, (p) => started(p, 'full')],
   'one out-of-date cached file': [DESKTOP, null, (p) => started(p, 'full'), async (p) => {
     let first = true;

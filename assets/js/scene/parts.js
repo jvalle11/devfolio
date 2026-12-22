@@ -162,9 +162,9 @@ function sedan() {
   return { body: g, lines: T.mergeGeometries(strokes) };
 }
 
-export function telemetry(ctx) {
-  const group = new T.Group();
-  const car = new T.Group(); at(car, 7.8, .06, 4.2); group.add(car);
+// Drawn stand-in for when the Lexus file cannot be loaded.
+function drawnCar(ctx) {
+  const car = new T.Group();
   const { body, lines } = sedan();
   const core = new T.Mesh(body, new T.MeshPhysicalMaterial({ color: 0x1a2027, metalness: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .12, transparent: true, opacity: .78, side: T.DoubleSide }));
   core.castShadow = true;
@@ -189,6 +189,68 @@ export function telemetry(ctx) {
     const l = box(.1, .08, .62, lampOn, .03); l.rotation.y = z * .45; car.add(at(l, -3.6, .92, z * .86));
     const r = box(.08, .08, .7, tail, .03); r.rotation.y = -z * .3; car.add(at(r, 3.72, 1.18, z * .72));
   }
+  return {
+    car, drawn: true,
+    update(roll) {
+      wheels.forEach((w) => { w.rotation.y = roll; });
+      rim.material.uniforms.uOn.value = ctx.dark;
+      lampOn.color.setRGB(1, .95, .85).multiplyScalar(ctx.dark * 2.2); tail.color.setRGB(1, .1, .04).multiplyScalar(ctx.dark * 1.3 + .05);
+      ink.color.setHex(0x8fa3b8).multiplyScalar(.25 + ctx.dark * .75);
+    },
+  };
+}
+
+// The Lexus. Each panel starts at an offset (metres: x across, y up, -z ahead) and lands in turn.
+// Credit for the base model is on the page, in the telemetry section.
+const PANELS = {
+  Interior: [0, 1.6, 0, 0], Glass: [0, 2.2, 0, .18], Fenders: [0, 1.5, -.5, .22], Hood: [0, 1.9, -.3, .32], Trunk: [0, 1.8, .4, .36], Grille: [0, 0, -1.6, .4], Headlights: [0, .3, -1.6, .44],
+  Taillights: [0, .2, 1.7, .44], Skirts: [0, 0, 0, 0], Splitter: [0, 0, -1.8, .5], Diffuser: [0, 0, 1.8, .5], Mirrors: [0, 1.4, 0, .52], Decals: [0, 2.2, 0, .18],
+};
+const SHADOWS = /^(Body|Hood|Trunk|Fenders|Glass|Wheel)/;
+async function lexus(ctx) {
+  const model = await ctx.model('car/lexus-is250.glb'), panels = [], wheels = [], glow = [];
+  model.rotation.y = Math.PI / 2; model.scale.setScalar(1.63);
+  const paints = new Set();
+  model.traverse((o) => {
+    const move = PANELS[o.name]; if (move) panels.push({ o, home: o.position.clone(), move });
+    if (o.name.startsWith('Wheel_')) wheels.push(o);
+    if (!o.isMesh) return;
+    let part = o; while (part.parent && !PANELS[part.name] && !SHADOWS.test(part.name) && part.parent !== model) part = part.parent;
+    o.castShadow = SHADOWS.test(part.name); o.receiveShadow = !ctx.lowPower;
+    if (part.name === 'Decals') o.renderOrder = 1;
+    paints.add(o.material);
+  });
+  for (const m of paints) {
+    // Its own copy of the studio reflections, so dark paint still reads with the lights out.
+    m.envMap = ctx.env; if (ctx.lite && m.clearcoat) m.clearcoat = 0;
+    const lit = { lamp_white: [1, .95, .85, 1.5], drl_green: [.1, 1, .12, 1.3], brake_light: [1, .05, .02, 1.6], lamp_brake: [1, .05, .02, .5] }[m.name];
+    if (lit) glow.push({ m, color: new T.Color(lit[0], lit[1], lit[2]), power: lit[3] });
+  }
+  return {
+    car: model,
+    update(roll, built) {
+      for (const { o, home, move: [x, y, z, late] } of panels) {
+        const k = 1 - outCubic(span(built, late, late + .48));
+        o.position.set(home.x + x * k, home.y + y * k, home.z + z * k); o.visible = k < .999;
+      }
+      for (const w of wheels) w.rotation.x = roll;
+      for (const m of paints) m.envMapIntensity = lerp(.95, .8, ctx.dark);
+      for (const { m, color, power } of glow) { m.emissive.copy(color); m.emissiveIntensity = ctx.dark * power; }
+    },
+  };
+}
+
+export function telemetry(ctx) {
+  const group = new T.Group();
+  const car = new T.Group(); at(car, 7.8, .06, 4.2); group.add(car);
+  let vehicle = null, asked = false, late = 0;
+  const load = async () => {
+    if (asked) return; asked = true;
+    let made;
+    try { made = await lexus(ctx); await ctx.prepare(made.car); } catch (e) { console.warn('car model:', e?.message || e); made = drawnCar(ctx); }
+    late = car.visible && group.visible ? -1 : 0;
+    vehicle = made; car.add(made.car); ctx.car = made.drawn ? 'stand-in' : 'lexus'; ctx.invalidate();
+  };
   // The car's own network, from the engine bay to the port under the dash.
   const bus = new T.CatmullRomCurve3([[-3, .75, 0], [-2.2, .85, .5], [-1.5, .95, .7], [-.95, 1.0, .78]].map((p) => new T.Vector3(...p)));
   const busMat = new T.MeshBasicMaterial({ color: accent, depthTest: false, transparent: true });
@@ -209,16 +271,17 @@ export function telemetry(ctx) {
   group.add(...shots.map((x) => x.group));
   return {
     group,
+    load,
     update(t, time) {
+      if (t > 11) load();
       group.visible = t > 13.7;
-      const come = outCubic(span(t, 13.7, 14.7)), go = ease(t, 32.85, 33.45);
+      // If the file arrives after the reader does, the car still drives in.
+      if (ctx.still) late = 0; else if (late < 0) late = time;
+      const wait = late ? span(time, late, late + 1.2) : 1; if (wait === 1) late = 0;
+      const come = outCubic(span(t, 13.7, 14.7) * wait), go = ease(t, 32.85, 33.45), drive = ease(t, 16.4, 17);
       car.position.x = 7.8 + (1 - come) * 16; car.visible = go < 1; car.scale.setScalar(Math.max(.001, 1 - go));
-      const drive = ease(t, 16.4, 17);
-      wheels.forEach((w) => { w.rotation.y = car.position.x * 1.4 + (ctx.dark > .5 ? drive * time * 5 : 0); });
-      rim.material.uniforms.uOn.value = ctx.dark;
-      lampOn.color.setRGB(1, .95, .85).multiplyScalar(ctx.dark * (1.2 + drive * 1.6)); tail.color.setRGB(1, .1, .04).multiplyScalar(ctx.dark * 1.3 + .05);
-      ink.color.setHex(0x8fa3b8).multiplyScalar(.25 + ctx.dark * .75);
-      busMat.opacity = ease(t, 14.7, 15.1) * ctx.dark; busMesh.visible = port.visible = bead.visible = busMat.opacity > .01;
+      vehicle?.update(car.position.x * 1.92 - (ctx.dark > .5 ? drive * time * 5 : 0), span(t, 14.1, 15.3) * wait);
+      busMat.opacity = vehicle ? ease(t, 15, 15.4) * ctx.dark * wait : 0; busMesh.visible = port.visible = bead.visible = busMat.opacity > .01;
       bead.position.copy(bus.getPoint((time * .8) % 1));
       shots.forEach((x) => x.update(t));
     },

@@ -256,6 +256,16 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
   [data-view=scene] #contact form button{margin-top:12px;padding:10px 20px}
   [data-view=scene] #contact form [data-status]{align-self:center;margin-top:12px}
 }
+/* The shortest phones, held sideways */
+@media (max-height:380px) and (min-aspect-ratio:1/1){
+  [data-view=scene] section:not(#contact,#intro),[data-view=scene] :is(#automation,#vision){top:calc(50% + 6px);font-size:.78rem;line-height:1.4}
+  [data-view=scene] section:not(#contact,#intro) h2{font-size:1.2rem}
+  [data-view=scene] section:not(#contact) h2+p{font-size:.82rem;line-height:1.4;margin-top:.35rem}
+  [data-view=scene] .links{margin-top:.4rem;gap:2px 14px;font-size:.78rem}
+  .stages,[data-view=scene] .jobs{margin-top:.4rem;padding-top:.4rem}.stages li span{font-size:.78rem;line-height:1.4}
+  [data-view=scene] .jobs li{font-size:.78rem}
+  [data-view=scene] .credit{font-size:.6rem;line-height:1.35;margin-top:.35rem}
+}
 /* Short screens: the whole form stays in view */
 @media (max-height:640px){
   [data-view=scene] #contact :is(input,textarea){padding:5px 0}

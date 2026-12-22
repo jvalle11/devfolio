@@ -4,7 +4,7 @@
 export { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, Vector2, Vector3, Matrix4, Color, Shape, Path, CatmullRomCurve3,
  BoxGeometry, PlaneGeometry, CylinderGeometry, LatheGeometry, TubeGeometry, ExtrudeGeometry, RingGeometry, CircleGeometry, SphereGeometry, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute,
  MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, ShadowMaterial, ShaderMaterial, CanvasTexture, VideoTexture, TextureLoader, DepthTexture, WebGLRenderTarget, PMREMGenerator,
- DirectionalLight, PointLight, SpotLight, Raycaster, HalfFloatType, UnsignedIntType, SRGBColorSpace, NeutralToneMapping, NoToneMapping, PCFShadowMap, VSMShadowMap, PCFSoftShadowMap, DoubleSide, BackSide, LinearFilter, RepeatWrapping, MathUtils } from 'three';
+ DirectionalLight, PointLight, SpotLight, Raycaster, HalfFloatType, UnsignedIntType, SRGBColorSpace, NeutralToneMapping, NoToneMapping, PCFShadowMap, VSMShadowMap, PCFSoftShadowMap, DoubleSide, BackSide, LinearFilter, RepeatWrapping, ClampToEdgeWrapping, MathUtils } from 'three';
 export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';

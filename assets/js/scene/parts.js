@@ -204,35 +204,48 @@ function drawnCar(ctx) {
 // Credit for the base model is on the page, in the telemetry section.
 const PANELS = {
   Interior: [0, 1.6, 0, 0], Glass: [0, 2.2, 0, .18], Fenders: [0, 1.5, -.5, .22], Hood: [0, 1.9, -.3, .32], Trunk: [0, 1.8, .4, .36], Grille: [0, 0, -1.6, .4], Headlights: [0, .3, -1.6, .44],
-  Taillights: [0, .2, 1.7, .44], Skirts: [0, 0, 0, 0], Splitter: [0, 0, -1.8, .5], Diffuser: [0, 0, 1.8, .5], Mirrors: [0, 1.4, 0, .52], Decals: [0, 2.2, 0, .18],
+  Taillights: [0, .2, 1.7, .44], Skirts: [0, 0, 0, 0], Splitter: [0, 0, -1.8, .5], Diffuser: [0, 0, 1.8, .5], Mirrors: [0, 1.4, 0, .52], Decals: [0, 2.2, 0, .18], // the lettering on the rear glass
 };
 const SHADOWS = /^(Body|Hood|Trunk|Fenders|Glass|Wheel)/;
 async function lexus(ctx) {
-  const model = await ctx.model('car/lexus-is250.glb'), panels = [], wheels = [], glow = [];
+  const model = await ctx.model('car/lexus-is250.glb'), panels = [], wheels = [], glow = [], door = [];
   model.rotation.y = Math.PI / 2; model.scale.setScalar(1.63);
-  const paints = new Set();
+  const paints = new Set(), small = [];
   model.traverse((o) => {
-    const move = PANELS[o.name]; if (move) panels.push({ o, home: o.position.clone(), move });
+    const move = PANELS[o.name]; if (move) panels.push({ o, home: o.position.clone(), size: o.scale.x, move });
     if (o.name.startsWith('Wheel_')) wheels.push(o);
     if (!o.isMesh) return;
     let part = o; while (part.parent && !PANELS[part.name] && !SHADOWS.test(part.name) && part.parent !== model) part = part.parent;
     o.castShadow = SHADOWS.test(part.name); o.receiveShadow = !ctx.lowPower;
     if (part.name === 'Decals') o.renderOrder = 1;
+    // The door sticker belongs to the door, and the small lettering waits for its panels.
+    if (o.material.name === 'decal_door50') door.push(o); else if (o.material.name === 'decal_white') small.push(o);
+    if (ctx.lite) o.castShadow = false;
     paints.add(o.material);
   });
+  for (const o of door) model.attach(o);
+  // Phones cast a simple shape's shadow instead of drawing the whole car twice.
+  if (ctx.lite) {
+    const slab = new T.BoxGeometry(1.74, .55, 4.4), cabin = new T.BoxGeometry(1.25, .45, 2.1); slab.translate(0, .55, 0); cabin.translate(0, 1.05, .35);
+    const shape = new T.Mesh(T.mergeGeometries([slab, cabin]), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); shape.castShadow = true; model.add(shape);
+  }
   for (const m of paints) {
     // Its own copy of the studio reflections, so dark paint still reads with the lights out.
     m.envMap = ctx.env; if (ctx.lite && m.clearcoat) m.clearcoat = 0;
-    const lit = { lamp_white: [1, .95, .85, 1.5], drl_green: [.1, 1, .12, 1.3], brake_light: [1, .05, .02, 1.6], lamp_brake: [1, .05, .02, .5] }[m.name];
+    const lit = { lamp_white: [1, .95, .85, 1.5], drl_white: [.93, .97, 1, 1.3], brake_light: [1, .05, .02, 1.6], lamp_brake: [1, .05, .02, .5] }[m.name];
+    for (const map of [m.map, m.normalMap]) if (map) { map.anisotropy = 8; if (m.name.startsWith('decal_')) map.wrapS = map.wrapT = T.ClampToEdgeWrapping; }
     if (lit) glow.push({ m, color: new T.Color(lit[0], lit[1], lit[2]), power: lit[3] });
   }
   return {
     car: model,
     update(roll, built) {
-      for (const { o, home, move: [x, y, z, late] } of panels) {
-        const k = 1 - outCubic(span(built, late, late + .48));
-        o.position.set(home.x + x * k, home.y + y * k, home.z + z * k); o.visible = k < .999;
+      for (const { o, home, size, move: [x, y, z, late] } of panels) {
+        // Grows in as it appears, then glides and slows right down before it touches.
+        const p = span(built, late, late + .48), k = (1 - ease(p, 0, 1)) ** 1.6;
+        o.position.set(home.x + x * k, home.y + y * k, home.z + z * k); o.visible = p > 0 || !(x || y || z);
+        o.scale.setScalar(size * (x || y || z ? Math.max(.001, ease(p, 0, .35)) : 1));
       }
+      for (const o of small) o.visible = built >= 1;
       for (const w of wheels) w.rotation.x = roll;
       for (const m of paints) m.envMapIntensity = lerp(.95, .8, ctx.dark);
       for (const { m, color, power } of glow) { m.emissive.copy(color); m.emissiveIntensity = ctx.dark * power; }
@@ -251,19 +264,19 @@ export function telemetry(ctx) {
     late = car.visible && group.visible ? -1 : 0;
     vehicle = made; car.add(made.car); ctx.car = made.drawn ? 'stand-in' : 'lexus'; ctx.invalidate();
   };
-  // The car's own network, from the engine bay to the port under the dash.
-  const bus = new T.CatmullRomCurve3([[-3, .75, 0], [-2.2, .85, .5], [-1.5, .95, .7], [-.95, 1.0, .78]].map((p) => new T.Vector3(...p)));
+  // The car's own network, from the engine bay to the dash. It runs over the hood, clear of the lights and the door sticker.
+  const bus = new T.CatmullRomCurve3([[-2.85, 1.24, .2], [-2.3, 1.42, .32], [-1.65, 1.58, .45], [-1.05, 1.62, .56]].map((p) => new T.Vector3(...p)));
   const busMat = new T.MeshBasicMaterial({ color: accent, depthTest: false, transparent: true });
-  const busMesh = new T.Mesh(new T.TubeGeometry(bus, 40, .03, 8), busMat); busMesh.renderOrder = 4;
-  const port = new T.Mesh(new T.RoundedBoxGeometry(.16, .2, .34, 2, .04), busMat); port.position.set(-.92, 1.0, .8); port.renderOrder = 4;
-  const bead = new T.Mesh(new T.SphereGeometry(.085, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(3, 2, 1.5), depthTest: false, transparent: true })); bead.renderOrder = 5;
+  const busMesh = new T.Mesh(new T.TubeGeometry(bus, 40, .022, 8), busMat); busMesh.renderOrder = 4;
+  const port = new T.Mesh(new T.RoundedBoxGeometry(.1, .13, .22, 2, .03), busMat); port.position.set(-1.0, 1.62, .58); port.renderOrder = 4;
+  const bead = new T.Mesh(new T.SphereGeometry(.06, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(3, 2, 1.5), depthTest: false, transparent: true })); bead.renderOrder = 5;
   car.add(busMesh, port, bead);
 
   // Photos hang above the place in the car they were taken.
   const shot = (o) => floating(ctx, o);
   const shots = [
     shot({ image: 'carloop/vehicle-laptop.webp', w: 2.25, h: 3, to3: [4.95, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 14.8, to: 16.5, media: 'setup', caption: 'In the car' }),
-    shot({ image: 'carloop/obd-hardware.webp', w: 2.25, h: 3, to3: [7.8, 4.45, 3.0], anchor: [6.88, 1.1, 5.0], from: 15.0, to: 16.6, media: 'hardware', caption: 'OBD-II port' }),
+    shot({ image: 'carloop/obd-hardware.webp', w: 2.25, h: 3, to3: [7.8, 4.45, 3.0], anchor: [6.8, 1.66, 4.78], from: 15.0, to: 16.6, media: 'hardware', caption: 'OBD-II port' }),
     shot({ image: 'carloop/console-results.webp', w: 2.25, h: 3, to3: [10.65, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 15.2, to: 16.7, media: 'console', caption: 'Raw readings', dim: .6 }),
     shot({ image: 'carloop/dashboard.webp', w: 3.95, h: 2.14, to3: [5.7, 4.25, 3.0], anchor: [6.88, 1.1, 5.0], from: 16.6, to: 18.1, media: 'dashboard', caption: 'Charted in Grafana' }),
     shot({ video: 'carloop/telemetry-drive', w: 3.95, h: 2.22, to3: [9.95, 4.25, 3.0], anchor: [6.88, 1.1, 5.0], from: 16.75, to: 18.1, media: 'drive', caption: 'The recorded drive' }),

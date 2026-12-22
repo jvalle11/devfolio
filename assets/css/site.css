@@ -35,7 +35,6 @@ h3{font-weight:600;font-size:1.25rem}
 #stage{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;opacity:0;transition:opacity .9s;z-index:0}
 .ready #stage{opacity:1}
 [data-view=scene] body{height:2109vh;height:calc(32.4*62lvh + 100lvh)}
-[data-mode=none] .view{display:none}
 #check{position:fixed;left:8px;right:8px;bottom:8px;z-index:99;margin:0;padding:10px;background:#000;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap}
 [data-view=scene] main{position:fixed;inset:0;z-index:3;pointer-events:none}
 [data-view=scene] section{position:absolute;left:var(--gut);top:50%;transform:translateY(-50%);width:min(35vw,31.25rem);opacity:0;visibility:hidden}

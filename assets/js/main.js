@@ -63,6 +63,17 @@ function freeArea(id, w, h) {
   return box.left < w / 2 ? [(box.right + gap) / w, top, (w - box.right - gap * 2) / w, base] : [gap / w, top, (box.left - gap * 2) / w, base];
 }
 
+// Right after a launch a browser can hold some old files and some new ones, which will not
+// load together. Fetch them all again, once, and start over.
+async function refreshFiles(error) {
+  if (store.get('jv-refreshed')) throw error;
+  store.set('jv-refreshed', '1');
+  const files = ['main.js', 'scroll.js', 'film.js', ...['index', 'timeline', 'util', 'kit', 'board', 'parts', 'screens'].map((f) => `scene/${f}.js`), '../vendor/three.min.js', '../css/site.css'];
+  await Promise.all(files.map((f) => fetch(new URL(f, import.meta.url), { cache: 'reload' })));
+  store.set('jv-starting', null); location.reload();
+  return new Promise(() => {});
+}
+
 async function build(kind) {
   // A canvas that failed once cannot be trusted with a second context.
   const old = $('#stage'), canvas = old.cloneNode(false); canvas.removeAttribute('style'); old.replaceWith(canvas);
@@ -74,7 +85,7 @@ async function build(kind) {
   }
   // A blocked web font must not stop the scene.
   const font = Promise.race([document.fonts?.load('600 40px "Host Grotesk"'), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {});
-  const [{ createScene }] = await Promise.all([import('./scene/index.js'), font]);
+  const [{ createScene }] = await Promise.all([import('./scene/index.js').catch(refreshFiles), font]);
   const roles = $$('[data-role]').reverse().map((li) => ({
     company: $('[data-company]', li).textContent, title: $('[data-title]', li).textContent, dates: $('[data-dates]', li).textContent, added: li.dataset.role, now: li.dataset.now,
   }));
@@ -88,7 +99,7 @@ async function startScene() {
         store.set('jv-starting', mode);
         const made = await build(MODES[mode]);
         setTimeout(() => store.set('jv-starting', null), 5000);
-        store.set('jv-mode', mode); root.dataset.mode = MODES[mode];
+        store.set('jv-mode', mode); store.set('jv-refreshed', null); root.dataset.mode = MODES[mode];
         made.onframe = showChapters;
         made.onlost = () => { reasons.push(`${MODES[mode]}: context lost`); made.stop(); scene = building = null; mode++; if (root.dataset.view === 'scene') setView('scene', false); };
         return (scene = made);
@@ -112,7 +123,7 @@ async function setView(view, save = true) {
     return;
   }
   showChapters(0);
-  try { await startScene(); } catch (e) { root.dataset.mode = 'none'; setView('page', false); return; }
+  try { await startScene(); } catch (e) { building = null; root.dataset.mode = 'none'; setView('page', false); return; }
   if (root.dataset.view !== 'scene') return;
   if (here) goTo(here, true);
   scroll.reset(); scene.refit(); scene.jump(scroll.place()); scene.play();
@@ -135,7 +146,12 @@ document.addEventListener('click', (e) => {
     if (sections.some((s) => s.id === id)) { e.preventDefault(); goTo(id); try { history.replaceState(null, '', a.hash); } catch (err) { /* sandboxed frame */ } }
   }
 });
-$('[data-view-toggle]').addEventListener('click', () => setView(root.dataset.view === 'scene' ? 'page' : 'scene'));
+$('[data-view-toggle]').addEventListener('click', () => {
+  if (root.dataset.view === 'scene') { setView('page'); return; }
+  // Asking for 3D again always gets a full fresh attempt.
+  if (!scene) { mode = 0; store.set('jv-refreshed', null); }
+  setView('scene');
+});
 
 // ---------------------------------------------------------------- media viewer
 

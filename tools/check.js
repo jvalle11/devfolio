@@ -70,7 +70,8 @@ const checks = {
   const work = async () => {
     for (let job; (job = queue.shift());) {
       const [name, [options, init, run, before]] = job, began = Date.now();
-      const context = await browser.newContext(options), page = await context.newPage(), errors = [];
+      const context = await browser.newContext(options), page = await context.newPage(), errors = [], notes = [];
+      page.on('console', (m) => { if (m.text().startsWith('3D view:')) notes.push(m.text().slice(0, 600)); });
       page.on('pageerror', (e) => errors.push(e.message));
       try {
         if (init) await page.addInitScript(init);
@@ -78,7 +79,7 @@ const checks = {
         await page.goto(url); await run(page, context);
         if (errors.length && !before) throw new Error(errors.join('; '));
         console.log(`ok    ${name} (${((Date.now() - began) / 1000).toFixed(1)}s)`);
-      } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}`); }
+      } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n')[0]}${notes.map((n) => `\n      ${n}`).join('')}`); }
       await context.close();
     }
   };

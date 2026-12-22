@@ -4,7 +4,7 @@
   <figure>
     <button type="button" data-open="{{ m.id }}" aria-label="Open full size: {{ m.caption | escape }}">
       {% if m.video %}{% assign src = m.video | append: '-poster.webp' %}{% else %}{% assign src = m.image %}{% endif %}
-      <img src="{{ '/assets/media/' | append: src | relative_url }}" width="{{ m.size[0] }}" height="{{ m.size[1] }}" alt="{{ m.caption | escape }}" loading="lazy" decoding="async">
+      <img src="{{ '/assets/media/' | append: src | relative_url }}?v={{ v }}" width="{{ m.size[0] }}" height="{{ m.size[1] }}" alt="{{ m.caption | escape }}" loading="lazy" decoding="async">
       {% if m.video %}<span class="play">Play</span>{% endif %}
     </button>
     <figcaption>{{ m.caption }}</figcaption>

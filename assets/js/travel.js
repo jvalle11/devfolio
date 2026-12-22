@@ -4,19 +4,19 @@
 import { LENGTH, STOPS } from './scene/timeline.js';
 import { clamp } from './scene/util.js';
 
-const WATCH = 1.15;   // beats a second when the reader lets it play
+const WATCH = .95;    // beats a second when the reader lets it play
 const HURRY = 4.6;    // and when they ask again on the way
 const EXTRA = 2.6;    // more for every further stop still waiting
 const SOON = 700;     // ms within which another ask still counts as hurrying
 const AHEAD = 3;      // stops that can queue up, so it never runs on long after the last ask
 
 export function createTravel({ enabled, calm, onMove }) {
-  let pos = 0, target = 0, speed = 0, top = WATCH, run = 0, moving = false, asked = 0, heading = 0;
+  let pos = 0, target = 0, speed = 0, top = WATCH, run = 0, moving = false, asked = 0, heading = 0, rested = 0;
   const stopsTo = (t) => STOPS.filter((s) => s.t > Math.min(pos, t) + .02 && s.t < Math.max(pos, t) - .02).length;
   const beside = (t, dir) => (dir > 0 ? STOPS.find((s) => s.t > t + .05) : [...STOPS].reverse().find((s) => s.t < t - .05))?.t ?? t;
   const nearest = (t) => STOPS.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)).t;
 
-  function halt() { run++; moving = false; speed = 0; }
+  function halt() { run++; if (moving) rested = performance.now(); moving = false; speed = 0; }
   function set(t) { halt(); pos = target = clamp(t, 0, LENGTH); onMove(pos); }
 
   function start() {
@@ -46,9 +46,10 @@ export function createTravel({ enabled, calm, onMove }) {
   }
 
   // One stop on or back. Turning round counts from here, not from where it was heading.
-  function step(dir) {
+  // `rush` is worked out from the timing unless the caller knows better.
+  function step(dir, rush) {
     const now = performance.now(), busy = moving && Math.abs(target - pos) > .12, same = busy && Math.sign(target - pos) === dir;
-    const rush = same || (heading === dir && now - asked < SOON);
+    rush ??= same || (heading === dir && now - asked < SOON);
     asked = now; heading = dir;
     if (same && stopsTo(target) >= AHEAD - 1) return;
     const next = beside(same || !busy ? target : pos, dir);
@@ -64,6 +65,6 @@ export function createTravel({ enabled, calm, onMove }) {
     // Follow a finger without changing where a step counts from.
     nudge(t) { halt(); pos = clamp(t, 0, LENGTH); onMove(pos); },
     settle(t) { target = t; top = WATCH; start(); },
-    get pos() { return pos; }, get target() { return target; }, get moving() { return moving; },
+    get pos() { return pos; }, get target() { return target; }, get moving() { return moving; }, get rested() { return rested; },
   };
 }

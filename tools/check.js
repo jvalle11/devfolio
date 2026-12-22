@@ -61,7 +61,7 @@ const checks = {
   'the Lexus file is missing': [DESKTOP, null, async (p) => {
     await started(p, 'full'); await until(p, () => __scene().car); expect('car', await p.evaluate(() => __scene().car), 'stand-in');
     await p.click('.steps a[href="#telemetry"]'); await at(p, 'telemetry');
-  }, (p) => p.route('**/*.glb', (r) => r.abort())],
+  }, (p) => p.route('**/*.glb*', (r) => r.abort())],
   'privacy browser that blanks pixel reads': [DESKTOP, () => { WebGL2RenderingContext.prototype.readPixels = () => {}; WebGLRenderingContext.prototype.readPixels = () => {}; }, (p) => started(p, 'full')],
   'one out-of-date cached file': [DESKTOP, null, (p) => started(p, 'full'), async (p) => {
     let first = true;
@@ -77,6 +77,23 @@ const checks = {
   }],
   'desktop without WebGL gets the page': [DESKTOP, noWebGL, async (p) => {
     await started(p, 'none'); expect('sections', await p.locator('main h2:visible').count(), 8);
+  }],
+  'an older saved copy updates itself': [DESKTOP, null, async (p) => {
+    await until(p, () => sessionStorage.getItem('jv-newest') === '9'); await started(p, 'full');
+    expect('page loads', p.loads, 2);
+  }, async (p) => {
+    p.loads = 0; p.on('request', (r) => { if (r.isNavigationRequest()) p.loads++; });
+    await p.route('**/version.json*', (r) => r.fulfill({ body: '{"v":"9"}', contentType: 'application/json' }));
+  }],
+  'every picture loads, and one scroll plays slowly': [DESKTOP, null, async (p) => {
+    const missing = []; p.on('response', (r) => { if (r.status() >= 400) missing.push(r.url()); });
+    await started(p, 'full');
+    // Notches a fifth of a second apart are ordinary scrolling, not a hurry.
+    await p.mouse.move(400, 300); const began = Date.now();
+    for (let i = 0; i < 5; i++) { await p.mouse.wheel(0, 120); await p.waitForTimeout(200); }
+    await at(p, 'about'); if (Date.now() - began < 2000) throw new Error('the first transition is too fast to watch');
+    for (const id of ['telemetry', 'vision', 'scripting']) { await p.click(`.steps a[href="#${id}"]`); await at(p, id); await p.waitForTimeout(2500); }
+    expect('missing files', missing.join(' '), '');
   }],
   'web fonts blocked': [DESKTOP, null, (p) => started(p, 'full'), (p) => p.route('**/*.woff2', (r) => r.abort())],
 };

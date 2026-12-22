@@ -8,7 +8,7 @@ const root = document.documentElement;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // A single-file build can supply media under window.__media.
-const mediaURL = (path) => window.__media?.[path] || new URL(`../media/${path}`, import.meta.url).href;
+const mediaURL = (path) => window.__media?.[path] || new URL(`../media/${path}?v=${root.dataset.version}`, import.meta.url).href;
 
 // The jobs are listed newest first, and the scene tells them from the first one on.
 const stepsOf = (el) => { const items = $$('[data-steps] > li:not([data-page-only])', el); return $('[data-steps=reverse]', el) ? items.reverse() : items; };
@@ -80,9 +80,18 @@ function showChapters(t) {
 turn.back.addEventListener('click', () => nav().step(-1));
 turn.on.addEventListener('click', () => nav().step(1));
 
+// A list too long for the window shows one step at a time, as it does on phones.
+function fitWords(s, h) {
+  if (s.id === 'intro' || s.id === 'contact' || stacked.matches) { s.el.removeAttribute('data-tight'); return; }
+  s.el.removeAttribute('data-tight');
+  const spare = Math.max(0, ...s.items.map((li) => li.lastElementChild.scrollHeight)) - (s.items.find((li) => li.hasAttribute('data-current'))?.lastElementChild.offsetHeight ?? 0);
+  s.el.toggleAttribute('data-tight', s.el.offsetHeight + Math.max(0, spare) > h - 148);
+}
+
 // The part of the screen a chapter's words leave free, as [x, y, width, height] fractions.
 function freeArea(id, w, h) {
   scrimFor = '';
+  if (id) fitWords(sections.find((s) => s.id === id), h);
   const top = (stacked.matches ? 82 : 66) / h, base = 1 - top - 40 / h;
   const el = id && document.getElementById(id);
   if (!el) return [.03, top, .94, base];

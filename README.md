@@ -28,6 +28,8 @@ The same HTML drives two views. 3D is always the default; people who ask their d
 
 If the full scene cannot start, or the browser drops it, the site tries a lighter version, then pre-drawn frames on upright phones (`assets/media/film`), then the page. Open the site with `?check` on the end of the address to see which one a device got, and why. One scroll or one swipe moves one stop (`assets/js/scroll.js`, `assets/js/swipe.js`), and phones start with the lighter scene.
 
+Every launch gives each script, style and picture a new address (`?v=`), and the page compares itself with `version.json` when it opens, so a returning browser never mixes old files with new ones.
+
 Before every launch, `tools/check.js` opens the built site as a desktop, a phone, a privacy browser and others, and stops the launch if 3D does not start. Run it yourself with `node tools/check.js http://127.0.0.1:4100/` (needs Playwright).
 
 After changing the scene, redraw the frames with `node tools/film.js http://127.0.0.1:4100/`.

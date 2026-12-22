@@ -76,6 +76,12 @@ h3{font-weight:600;font-size:1.25rem}
 .stages li[data-current]{grid-template-rows:auto 1fr;opacity:1}
 .stages li[data-current] strong{color:var(--ink);font-weight:640}
 .short{display:none}
+/* Too long for this window: one step at a time, in the same place */
+[data-view=scene] [data-tight] .skills{display:none}
+[data-view=scene] [data-tight] :is(.stages,.jobs){display:grid}
+[data-view=scene] [data-tight] :is(.stages,.jobs) li{grid-area:1/1;border:0;padding-bottom:0;opacity:0;align-content:start;grid-template-rows:auto auto;transition:opacity .25s}
+[data-view=scene] [data-tight] .jobs li>p{margin-top:.4rem}
+[data-view=scene] [data-tight] :is(.stages,.jobs) li[data-current]{grid-template-rows:auto auto;opacity:1}
 [data-view=page] .roles em{grid-column:1/-1;font-style:normal;font-weight:600}
 
 #labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
@@ -267,8 +273,13 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
   [data-view=scene] .jobs li{font-size:.78rem}
   [data-view=scene] .credit{font-size:.6rem;line-height:1.35;margin-top:.35rem}
 }
+@media (min-height:481px) and (max-height:620px) and (min-aspect-ratio:1/1){
+  [data-view=scene] section:not(#contact,#intro) h2{font-size:1.7rem}
+  [data-view=scene] section:not(#contact,#intro) h2+p{font-size:.95rem;margin-top:.7rem}
+  [data-view=scene] .links,.stages,[data-view=scene] .jobs{margin-top:.8rem}
+}
 /* Short screens: the whole form stays in view */
-@media (max-height:640px){
+@media (max-height:640px),(max-height:760px) and (max-aspect-ratio:1/1){
   [data-view=scene] #contact :is(input,textarea){padding:5px 0}
   [data-view=scene] #contact textarea{height:3.4em;resize:none}
   [data-view=scene] #contact label{margin-top:6px}

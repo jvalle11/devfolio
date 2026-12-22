@@ -122,8 +122,8 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     parts.forEach((p) => p.update(t, time));
     machine.update(t);
     // Everything settles into the case before the keyboard deck closes over it.
-    rig.scale.y = lerp(1, .3, ease(t, 28.5, 29.2));
-    rig.visible = t < 29.8;
+    rig.scale.y = lerp(1, .3, ease(t, 33.45, 34.15));
+    rig.visible = t < 34.75;
 
     // Aim, then back off until the subject fits the space the words leave free.
     const k = path(t);
@@ -134,7 +134,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     camera.near = Math.max(.08, back * .06); camera.far = back + 160; camera.updateProjectionMatrix();
     focusMat.uniforms.uNear.value = camera.near; focusMat.uniforms.uFar.value = camera.far;
     camera.position.copy(pos).multiplyScalar(back).add(tgt); camera.lookAt(tgt);
-    const sway = calm ? 0 : (1 - span(t, 30.2, 30.8)) * back * .014;
+    const sway = calm ? 0 : (1 - span(t, 35.15, 35.75)) * back * .014;
     camera.translateX(pointer.sx * sway * 1.4); camera.translateY(-pointer.sy * sway); camera.lookAt(tgt);
     camera.setViewOffset(vw, vh, (.5 - fx - fw / 2) * vw, (.5 - fy - fh / 2) * vh, vw, vh);
     camera.updateMatrixWorld();
@@ -146,7 +146,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     floor.material.opacity = lerp(0, .24, light);
     bloom.strength = lerp(.42, 0, light);
     focusMat.uniforms.uFocus.value = camera.position.distanceTo(tgt);
-    focusMat.uniforms.uAmount.value = lerp(1, .15, span(t, 27.9, 28.5));
+    focusMat.uniforms.uAmount.value = lerp(1, .15, span(t, 32.85, 33.45));
     focusMat.uniforms.uShade.value = lerp(.35, .16, light);
 
     for (const g of tags) {
@@ -176,11 +176,13 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     owner.mesh.material.map = vt; e.poster.dispose(); e.done = true;
   }
 
-  let shadowTick = 0, moving = false;
-  if (lite) renderer.shadowMap.autoUpdate = false;
+  // Shadows only change when something moves, and barely show with the lights out.
+  let shadowTick = 0, moving = false, fresh = true;
+  renderer.shadowMap.autoUpdate = false;
   function draw() {
     renderer.info.reset();
-    if (lite) { renderer.shadowMap.needsUpdate = shadowTick++ % 2 === 0 || !moving; renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    renderer.shadowMap.needsUpdate = fresh || (moving && shadowTick++ % (lite || light < .5 ? 2 : 1) === 0); fresh = false;
+    if (lite) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     const post = focusOn || bloomOn;
     renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
     let buf = main;
@@ -194,8 +196,26 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     renderer.toneMapping = T.NoToneMapping;
   }
 
+  // Get every material and picture onto the graphics card while nothing is moving, so
+  // nothing stalls the first time it comes into view.
+  async function warm() {
+    try {
+      renderer.setRenderTarget(lite ? null : main);
+      const done = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null); await done;
+      const maps = new Set();
+      scene.traverse((o) => { for (const m of [o.material].flat()) if (m?.map && !m.map.isVideoTexture) maps.add(m.map); });
+      for (const map of maps) {
+        await new Promise((ok) => setTimeout(ok, 40));
+        while (moving) await new Promise((ok) => setTimeout(ok, 200));
+        if (renderer.getContext().isContextLost()) return;
+        renderer.initTexture(map);
+      }
+    } catch (e) { /* only a head start; everything still loads when it is needed */ }
+  }
+
   // ---- loop
-  let goal = 0, cur = null, prev = 0, slow = 0, frames = 0, tight = false, eased = null, capped = false, idle = 0;
+  let goal = 0, cur = null, prev = 0, slow = 0, frames = 0, tight = false, eased = null, capped = false, drawn = 0;
   function frame(ms) {
     if (!running) return;
     requestAnimationFrame(frame);
@@ -207,11 +227,13 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     if (Math.abs(goal - cur) < .0005) cur = goal;
     pointer.sx += (pointer.x - pointer.sx) * step * .5; pointer.sy += (pointer.y - pointer.sy) * step * .5;
     const swaying = Math.abs(pointer.x - pointer.sx) + Math.abs(pointer.y - pointer.sy) > .004;
+    // One more frame as things come to rest, with fresh shadows.
+    if (moving && before === cur) dirty = true;
     moving = before !== cur;
     if (!(dirty || moving || swaying || (light < .999 && !calm)) || cur > LENGTH - .3 && !moving && !dirty) return;
-    // Ambient motion alone does not need every frame of a phone's battery.
-    if (coarse && !moving && !dirty && idle++ % 2) return;
-    dirty = false;
+    // Ambient motion alone looks the same at 30 frames a second, at half the work or less.
+    if (!moving && !dirty && !swaying) { if (ms - drawn < 30) return; }
+    drawn = ms; if (dirty) fresh = true; dirty = false;
     pose(cur, ms / 1000); draw();
     api.onframe?.(cur);
     // Step quality down if the device cannot keep up; never step scenery down.
@@ -262,7 +284,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     pause() { running = false; videos.forEach((e) => e.v.pause()); },
     stop() { api.active = false; api.pause(); },
     // Draw one exact frame. Used for the first paint and for tests.
-    still(t, time = 1) { goal = cur = t; pose(t, time); draw(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    still(t, time = 1) { goal = cur = t; fresh = true; pose(t, time); draw(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
     resize, refit() { layout(); dirty = true; },
   };
   // Draw the opening frame now, so a GPU that cannot do it is caught here. Never judge by
@@ -279,6 +301,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
   }
   if (gl.isContextLost()) broken = 'context lost';
   if (broken) { renderer.dispose(); throw new Error(broken); }
+  warm();
   return api;
 }
 
@@ -335,7 +358,14 @@ function focusShader(camera) {
       float coc(float z){ return clamp((abs(1.0 / uFocus - 1.0 / z) * uFocus - .14) * 2.1, 0.0, 1.0) * uMax * uAmount; }
       void main(){
         float z0 = dist(vUv), r0 = coc(z0);
-        vec3 sum = texture2D(tColor, vUv).rgb; float n = 1.0;
+        vec3 sum = texture2D(tColor, vUv).rgb; float n = 1.0, most = r0;
+        // Most of the picture is sharp: a quick look around, and those pixels are done.
+        for (int i = 0; i < 8; i++) {
+          float a = float(i) * .7854;
+          vec2 q = vUv + vec2(cos(a), sin(a)) * uMax * (i % 2 == 0 ? .9 : .45) * uPx;
+          most = max(most, coc(dist(q)));
+        }
+        if (most > .6)
         for (int i = 1; i < 34; i++) {
           float a = float(i) * 2.39996, r = sqrt(float(i) / 34.0) * uMax;
           vec2 q = vUv + vec2(cos(a), sin(a)) * r * uPx;

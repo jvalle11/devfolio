@@ -49,6 +49,7 @@ featured:
       do when the image is messy.
     scene_note: "I used my own photo here to show the steps."
     scene_steps:
+      - ["Start with a photo", "This is me. To software, though, a photo is only a grid of colored dots."]
       - ["Find the face", "First it has to find a face, in a photo or on a webcam."]
       - ["Turn it into numbers", "FaceNet turns the face into a list of numbers, so I can measure how alike two photos are."]
       - ["Read a card", "My second project cleans up a scanned card with OpenCV, then pulls the contact details with Tesseract."]

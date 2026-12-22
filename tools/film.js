@@ -2,7 +2,7 @@
 //   node tools/film.js http://127.0.0.1:4100/ [part parts]
 const { chromium } = require('playwright');
 const [url, part = 0, parts = 1] = process.argv.slice(2);
-const FRAMES = 217, LENGTH = 32.4, OUT = `${__dirname}/../assets/media/film`;
+const FRAMES = 250, LENGTH = 37.35, OUT = `${__dirname}/../assets/media/film`;
 (async () => {
   require('fs').mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -10,7 +10,7 @@ const FRAMES = 217, LENGTH = 32.4, OUT = `${__dirname}/../assets/media/film`;
   await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
   await page.goto(url);
   await page.waitForFunction(() => window.__scene && __scene(), null, { polling: 200 });
-  await page.addStyleTag({ content: '*{transition:none!important}main,.bar,.steps,#scrim{visibility:hidden!important}main *{visibility:hidden!important}#stage{opacity:1!important}' });
+  await page.addStyleTag({ content: '*{transition:none!important}main,.bar,.steps,.turn,.turn *,#scrim{visibility:hidden!important}main *{visibility:hidden!important}#stage{opacity:1!important}' });
   // Frame the subjects for a phone whose browser bars take some height. The extra
   // picture below is there for taller screens.
   await page.addStyleTag({ content: 'main{bottom:99px!important}' });

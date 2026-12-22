@@ -79,15 +79,15 @@
 
     <section id="experience">
       <h2>Experience</h2>
-      <p data-scene-only>Each stick is a job, and the label is what it added to how I work.</p>
-      <ol class="roles">
+      <p data-scene-only>Each stick is a job, in order, and the label is what it added to how I work.</p>
+      <ol class="roles jobs" data-steps="reverse">
         {% for r in site.data.experience %}
         <li{% if r.added %} data-role="{{ r.added }}" data-now="{{ r.current | default: false }}"{% else %} data-page-only{% endif %}>
           <strong data-company>{{ r.company }}</strong>
           <span data-title>{{ r.title }}</span>
           <time data-dates>{{ r.dates }}</time>
           {% if r.added %}<em>{{ r.added }}</em>{% endif %}
-          <p data-page-only>{{ r.summary }}</p>
+          <p>{{ r.summary }}</p>
         </li>
         {% endfor %}
       </ol>

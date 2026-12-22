@@ -3,7 +3,7 @@
 import { LENGTH, LIGHT } from './scene/timeline.js';
 import { clamp, track1 } from './scene/util.js';
 
-export const FRAMES = 217;
+export const FRAMES = 250;
 const STEP = LENGTH / (FRAMES - 1);
 
 export async function createFilm({ canvas, calm, mediaURL, onLight }) {

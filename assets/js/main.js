@@ -10,7 +10,9 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // A single-file build can supply media under window.__media.
 const mediaURL = (path) => window.__media?.[path] || new URL(`../media/${path}`, import.meta.url).href;
 
-const sections = CHAPTERS.map((c) => { const el = document.getElementById(c.id); return { ...c, el, on: null, items: $$('[data-steps] > li', el), step: -1 }; });
+// The jobs are listed newest first, and the scene tells them from the first one on.
+const stepsOf = (el) => { const items = $$('[data-steps] > li:not([data-page-only])', el); return $('[data-steps=reverse]', el) ? items.reverse() : items; };
+const sections = CHAPTERS.map((c) => { const el = document.getElementById(c.id); return { ...c, el, on: null, items: stepsOf(el), step: -1 }; });
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stacked = matchMedia('(max-width: 820px) and (min-height: 481px), (max-aspect-ratio: 1/1)');
 const names = { intro: 'Start', about: 'About', delivery: 'AI delivery', automation: 'Automation', telemetry: 'Telemetry', vision: 'Computer vision', scripting: 'FiveM', experience: 'Experience', contact: 'Contact' };

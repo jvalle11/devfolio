@@ -3,6 +3,7 @@
 import * as T from '../../vendor/three.min.js';
 import { mat, paint, print, box, cyl, plate, at, shade } from './kit.js';
 import { ease, span, outCubic, outBack, lerp, clamp } from './util.js';
+import { JOBS } from './timeline.js';
 import { route } from './board.js';
 import { stages, tools, scanCard, scanFields, bootScreen } from './screens.js';
 
@@ -210,7 +211,7 @@ export function telemetry(ctx) {
     group,
     update(t, time) {
       group.visible = t > 13.7;
-      const come = outCubic(span(t, 13.7, 14.7)), go = ease(t, 27.9, 28.5);
+      const come = outCubic(span(t, 13.7, 14.7)), go = ease(t, 32.85, 33.45);
       car.position.x = 7.8 + (1 - come) * 16; car.visible = go < 1; car.scale.setScalar(Math.max(.001, 1 - go));
       const drive = ease(t, 16.4, 17);
       wheels.forEach((w) => { w.rotation.y = car.position.x * 1.4 + (ctx.dark > .5 ? drive * time * 5 : 0); });
@@ -221,6 +222,24 @@ export function telemetry(ctx) {
       bead.position.copy(bus.getPoint((time * .8) % 1));
       shots.forEach((x) => x.update(t));
     },
+  };
+}
+
+// One column per pixel: grown from the middle outwards, then levelled into 128 bars.
+function photosites(N, S) {
+  return {
+    uniforms: { uGrow: { value: 0 }, uBars: { value: 0 }, uLow: { value: new T.Color('#2b2f33') }, uHigh: { value: new T.Color(accent) } },
+    vertexShader: `
+      attribute vec3 aTint; attribute vec4 aInfo; uniform float uGrow, uBars; uniform vec3 uLow, uHigh; varying vec3 vTint;
+      void main() {
+        float n = ${N}.0, s = ${S} / n; vec2 at = vec2(mod(aInfo.x, n), floor(aInfo.x / n)) - n / 2.0;
+        float k = 1.0 - pow(1.0 - clamp((uGrow * 1.35 - length(at) / n * 1.2) / .3, 0.0, 1.0), 3.0);
+        float h = mix(.01 + k * (.02 + aInfo.y * .07), .02 + aInfo.z * .42, uBars), w = s * .93 * k * mix(1.0, aInfo.w, uBars);
+        vec2 c = (at + .5) * s;
+        vTint = mix(aTint, mix(uLow, uHigh, pow(aInfo.z, 2.2)), uBars) * 1.25;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * w + c.x, .842 + (position.y + .5) * h * step(.001, k), position.z * w + c.y, 1.0);
+      }`,
+    fragmentShader: 'varying vec3 vTint; void main() { gl_FragColor = vec4(vTint, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   };
 }
 
@@ -278,11 +297,14 @@ export function lens(ctx) {
 
   // The sensor: every photosite is a little column, together they show a portrait.
   const N = ctx.lowPower ? 84 : 120, S = 1.52;
-  const bed = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: 0x05070a })); bed.rotation.x = -Math.PI / 2; bed.position.y = .84; group.add(bed);
-  const px = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: new T.Color(1.25, 1.25, 1.25) }), N * N);
+  const bed = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: 0x05070a })); bed.rotation.x = -Math.PI / 2; bed.position.y = .835; group.add(bed);
+  // First the photo itself, untouched.
+  const photoMat = new T.MeshBasicMaterial({ transparent: true, opacity: 0 });
+  const photo = new T.Mesh(new T.PlaneGeometry(S, S), photoMat); photo.rotation.x = -Math.PI / 2; photo.position.y = .84; photo.visible = false; group.add(photo);
+  // The graphics card grows and colours the columns, so moving them costs nothing here.
+  const pxGeo = new T.BoxGeometry(1, 1, 1), pxMat = new T.ShaderMaterial(photosites(N, S));
+  const px = new T.InstancedMesh(pxGeo, pxMat, N * N);
   px.frustumCulled = false; px.visible = false; group.add(px);
-  const lum = new Float32Array(N * N), mean = new Float32Array(128), shades = [];
-  const col = new T.Color(), tone = new T.Color(), LOW = new T.Color('#2b2f33'), HIGH = new T.Color(accent);
 
   // Face box and landmarks, placed by hand on this photo (fractions of its width).
   const marks = new T.Group(), frame = new T.Group(); group.add(marks);
@@ -301,25 +323,32 @@ export function lens(ctx) {
 
   // Second study: a card goes in, its fields come out.
   const fields = scanFields(ctx.person.name, ctx.person.email);
-  const card = floating(ctx, { texture: scanCard(ctx.person.name, ctx.person.email), w: 3.6, h: 2.18, to3: [-10.05 + 8, 4.65, 3 - 4.4], anchor: [0, 2, 0], from: 21.45, to: 23.4, caption: 'Scanned card', dim: .8 });
-  const result = floating(ctx, { texture: fields.tex, w: 3.6, h: 2.18, to3: [-5.95 + 8, 4.65, 3 - 4.4], anchor: [0, 2, 0], from: 21.6, to: 23.4, caption: 'Contact details', dim: .95 });
+  const card = floating(ctx, { texture: scanCard(ctx.person.name, ctx.person.email), w: 3.6, h: 2.18, to3: [-10.05 + 8, 4.65, 3 - 4.4], anchor: [0, 2, 0], from: 22.65, to: 24.60, caption: 'Scanned card', dim: .8 });
+  const result = floating(ctx, { texture: fields.tex, w: 3.6, h: 2.18, to3: [-5.95 + 8, 4.65, 3 - 4.4], anchor: [0, 2, 0], from: 22.80, to: 24.60, caption: 'Contact details', dim: .95 });
   for (const f of [card, result]) f.label.pos.add(new T.Vector3(-8, 0, 4.4));
   const sweep = new T.Mesh(new T.BoxGeometry(3.75, .035, .03), new T.MeshBasicMaterial({ color: new T.Color(accent).multiplyScalar(1.6) }));
   group.add(card.group, result.group, sweep);
-  let ready = false, last = -1;
-  ctx.image('profile/joshua-valle-headshot-email.jpg').then((img) => {
+  let ready = false;
+  ctx.image('profile/portrait.webp').then((img) => {
     const c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
-    const d = g.getImageData(0, 0, N, N).data, count = new Float32Array(128);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, N, N);
+    const d = g.getImageData(0, 0, N, N).data, sum = new Float32Array(128), lum = new Float32Array(N * N), cells = new Uint8Array(N * N);
+    const tint = new Float32Array(N * N * 3), info = new Float32Array(N * N * 4), col = new T.Color(), cell = N * N / 128;
     for (let i = 0; i < N * N; i++) {
-      const [r, gg, b] = [d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255];
-      lum[i] = r * .3 + gg * .59 + b * .11;
-      shades[i] = new T.Color().setRGB(r, gg, b, T.SRGBColorSpace); px.setColorAt(i, shades[i]);
-      const cell = Math.floor(Math.floor(i / N) / N * 8) * 16 + Math.floor((i % N) / N * 16); mean[cell] += lum[i]; count[cell]++;
+      const x = i % N, y = Math.floor(i / N), [r, gg, b] = [d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255];
+      lum[i] = r * .3 + gg * .59 + b * .11; cells[i] = Math.floor(y / N * 8) * 16 + Math.floor(x / N * 16); sum[cells[i]] += lum[i] / cell;
+      col.setRGB(r, gg, b, T.SRGBColorSpace).toArray(tint, i * 3);
     }
-    const lo = Math.min(...mean.map((v, i) => v / count[i])), hi = Math.max(...mean.map((v, i) => v / count[i]));
-    mean.forEach((v, i) => { mean[i] = clamp((v / count[i] - lo) / (hi - lo)); });
-    px.instanceColor.needsUpdate = true; ready = true; last = -1; ctx.invalidate();
+    // The picture boiled down to a grid of 128 values, which become the bars.
+    const lo = Math.min(...sum), hi = Math.max(...sum);
+    for (let i = 0; i < N * N; i++) {
+      const x = i % N, y = Math.floor(i / N), u = x / N * 16 % 1, w = y / N * 8 % 1;
+      const edge = Math.min(u, 1 - 16 / N - u, w * 2, (1 - 8 / N - w) * 2);
+      info.set([i, lum[i], clamp((sum[cells[i]] - lo) / (hi - lo)), edge > .1 ? 1.08 : .001], i * 4);
+    }
+    pxGeo.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); pxGeo.setAttribute('aInfo', new T.InstancedBufferAttribute(info, 4));
+    const tex = new T.CanvasTexture(img); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; photoMat.map = tex; photoMat.needsUpdate = true;
+    ready = true; ctx.invalidate();
   }).catch(() => {});
 
   return {
@@ -329,32 +358,18 @@ export function lens(ctx) {
       group.position.y = (1 - outCubic(span(t, 17.9, 18.5))) * 9;
       barrel.rotation.y = (1 - ease(t, 18.2, 19.5)) * -3.2;
       glassMat.opacity = .42 * (1 - ease(t, 19.1, 19.8)); glass.visible = glassMat.opacity > .01;
-      const p = span(t, 19.2, 20.1);
-      px.visible = ready && p > 0 && t < 21.75;
+      // The photo on its own, then the pixels it is made of.
+      const p = span(t, 20.4, 21.3);
+      photoMat.opacity = ease(t, 19.2, 19.7) * (1 - ease(t, 21.1, 21.3)); photo.visible = ready && photoMat.opacity > 0;
+      px.visible = ready && p > 0 && t < 22.95;
+      pxMat.uniforms.uGrow.value = p; pxMat.uniforms.uBars.value = ease(t, 22.05, 22.55);
       // Marks the program draws on the photo: where the face is, then its landmarks.
-      const found = ease(t, 20.0, 20.4) * (1 - ease(t, 20.75, 20.95));
+      const found = ease(t, 21.2, 21.6) * (1 - ease(t, 21.95, 22.15));
       marks.visible = ready && found > 0; marksMat.opacity = found;
-      frame.scale.setScalar(lerp(1.35, 1, ease(t, 20.0, 20.4)));
+      frame.scale.setScalar(lerp(1.35, 1, ease(t, 21.2, 21.6)));
       card.update(t); result.update(t);
-      sweep.visible = t > 21.95 && t < 22.55; sweep.position.set(-10.05 + 8, lerp(5.85, 3.45, span(t, 21.95, 22.5)), 3.1 - 4.4);
-      fields.show(Math.floor(span(t, 22.0, 22.5) * 4.01));
-      const q = ease(t, 20.85, 21.35), state = p + q * 10;
-      if (!px.visible || state === last) return; last = state;
-      const s = S / N;
-      for (let i = 0; i < N * N; i++) {
-        const x = i % N, y = Math.floor(i / N);
-        const k = outCubic(clamp((p * 1.35 - Math.hypot(x - N / 2, y - N / 2) / N * 1.2) / .3));
-        // Then the picture is boiled down to a grid of 128 values.
-        const bx = Math.floor(x / N * 16), by = Math.floor(y / N * 8), v = mean[by * 16 + bx];
-        const h = lerp(.01 + k * (.02 + lum[i] * .07), .02 + v * .42, q);
-        o.position.set((x - N / 2 + .5) * s, .84 + h / 2, (y - N / 2 + .5) * s); o.rotation.set(0, 0, 0);
-        const edge = Math.min(x / N * 16 - bx, 1 - (x + 1) / N * 16 + bx, (y / N * 8 - by) * 2, (1 - (y + 1) / N * 8 + by) * 2);
-        const keep = lerp(1, edge > .1 ? 1.08 : .001, q);
-        o.scale.set(s * .93 * k * keep, h, s * .93 * k * keep); o.updateMatrix(); px.setMatrixAt(i, o.matrix);
-        px.setColorAt(i, col.copy(shades[i]).lerp(tone.copy(LOW).lerp(HIGH, v ** 2.2), q));
-      }
-      px.instanceColor.needsUpdate = true;
-      px.instanceMatrix.needsUpdate = true;
+      sweep.visible = t > 23.15 && t < 23.75; sweep.position.set(-10.05 + 8, lerp(5.85, 3.45, span(t, 23.15, 23.7)), 3.1 - 4.4);
+      fields.show(Math.floor(span(t, 23.2, 23.7) * 4.01));
     },
   };
 }
@@ -362,9 +377,9 @@ export function lens(ctx) {
 // ---------------------------------------------------------------- small display: FiveM
 
 export function scripting(ctx) {
-  const d = display(ctx, { w: 5.1, h: 2.87, video: 'archive/fivem-demo', from: 22.9, to: 25.1, lean: .16, dim: .85, media: 'fivem' });
+  const d = display(ctx, { w: 5.1, h: 2.87, video: 'archive/fivem-demo', from: 24.1, to: 26.3, lean: .16, dim: .85, media: 'fivem' });
   at(d.group, .6, .02, 5.4);
-  return { group: d.group, update: (t) => d.update(t, outCubic(span(t, 23.0, 23.7)) * (1 - ease(t, 24.8, 25.3))) };
+  return { group: d.group, update: (t) => d.update(t, outCubic(span(t, 24.2, 24.9)) * (1 - ease(t, 26, 26.5))) };
 }
 
 // ---------------------------------------------------------------- memory: experience
@@ -384,9 +399,9 @@ export function memory(ctx) {
       const now = role.now === 'true';
       if (now) { g.fillStyle = accent; g.fillRect(0, 0, 2048, 512); }
       g.fillStyle = now ? '#140500' : '#f0eee8'; g.textBaseline = 'top';
-      g.font = `650 92px ${INTER}`; g.fillText(role.company, 56, 44);
-      g.font = `450 58px ${INTER}`; g.globalAlpha = .82; g.fillText(`${role.title}, ${role.dates}`, 58, 176);
-      g.globalAlpha = 1; g.textAlign = 'right'; g.fillStyle = now ? '#140500' : accent; g.font = `600 74px ${INTER}`; g.fillText(role.added, 1990, 56);
+      g.font = `650 118px ${INTER}`; g.fillText(role.company, 56, 34);
+      g.font = `480 70px ${INTER}`; g.globalAlpha = .88; g.fillText(role.title, 58, 176); g.fillText(role.dates, 58, 264);
+      g.globalAlpha = 1; g.textAlign = 'right'; g.fillStyle = now ? '#140500' : accent; g.font = `600 84px ${INTER}`; g.fillText(role.added, 1990, 56);
     });
     const face = new T.Mesh(new T.PlaneGeometry(6.96, 1.74), new T.MeshStandardMaterial({ map: tex, roughness: .55 }));
     face.position.set(0, 1.1, .058); face.receiveShadow = true; stick.add(face);
@@ -399,11 +414,12 @@ export function memory(ctx) {
   return {
     group,
     update(t) {
-      group.visible = t > 24.7;
+      group.visible = t > 25.9;
       for (const { sock, stick, i } of sticks) {
-        const a = outCubic(span(t, 24.7 + i * .06, 25.2 + i * .06)); sock.position.y = (1 - a) * 5; sock.visible = a > 0;
-        const from = 25.35 + i * .4, b = outCubic(span(t, from, from + .5));
-        stick.visible = t > from; stick.position.y = .06 + (1 - b) * 4.5;
+        const a = outCubic(span(t, 25.9 + i * .06, 26.4 + i * .06)); sock.position.y = (1 - a) * 5; sock.visible = a > 0;
+        // Each job arrives by itself, just before the scroll stops on it.
+        const from = JOBS.first - .62 + i * JOBS.gap, b = outCubic(span(t, from, from + .5));
+        stick.visible = t > from; stick.position.y = .06 + (1 - b) * 5;
         stick.rotation.z = (1 - b) * .16;
       }
     },
@@ -468,13 +484,13 @@ export function laptop(ctx) {
   return {
     group,
     update(t) {
-      group.visible = t > 28;
-      tray.position.y = lerp(-26, 0, outCubic(span(t, 28, 28.9)));
-      deck.position.y = lerp(26, top, outCubic(span(t, 28.7, 29.6)));
-      lid.rotation.x = -ease(t, 29.5, 30.3) * 1.76;
-      glow.color.setScalar(ease(t, 30.05, 30.3));
+      group.visible = t > 32.95;
+      tray.position.y = lerp(-26, 0, outCubic(span(t, 32.95, 33.85)));
+      deck.position.y = lerp(26, top, outCubic(span(t, 33.65, 34.55)));
+      lid.rotation.x = -ease(t, 34.45, 35.25) * 1.76;
+      glow.color.setScalar(ease(t, 35.00, 35.25));
       // Start-up lists what each memory module added, then hands over to the name.
-      boot.show(Math.floor(span(t, 30.2, 30.9) * (ctx.roles.length + .01)) + (t > 31.05 ? 2 : 0));
+      boot.show(Math.floor(span(t, 35.15, 35.85) * (ctx.roles.length + .01)) + (t > 36.00 ? 2 : 0));
     },
   };
 }

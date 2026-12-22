@@ -17,7 +17,7 @@ export function createScroll({ enabled, calm, onMove }) {
   const range = () => Math.max(1, root.scrollHeight - innerHeight);
   const yOf = (t) => t / LENGTH * range();
   const place = () => scrollY / range() * LENGTH;
-  let pinned = 0, idle = 0, lastWheel = 0, lastSize = 0, lastWay = 0, asked = 0, effort = [];
+  let pinned = 0, idle = 0, lastWheel = 0, lastSize = 0, lastWay = 0, peak = 0, lastNotch = 0, asked = 0, effort = [];
 
   const pin = (t) => { pinned = yOf(t); scrollTo({ top: pinned, behavior: 'instant' }); };
   const travel = createTravel({ enabled, calm, onMove(t) { pin(t); onMove(t); } });
@@ -31,13 +31,15 @@ export function createScroll({ enabled, calm, onMove }) {
     // The browser's own time for the event: a busy moment here must not look like a pause.
     const now = e.timeStamp, gap = now - lastWheel, size = Math.abs(e.deltaY), way = Math.sign(e.deltaY);
     if (!way) return;
-    // A mouse wheel turns in whole notches. A trackpad sends a stream that swells and fades,
+    // A mouse wheel turns in whole notches that are all the same size. A trackpad sends a stream that swells and fades,
     // and a second flick shows as a jump while the first is still coasting.
-    const ticks = Math.abs(e.wheelDeltaY || 0) / 120, wheel = e.deltaMode > 0 || (ticks >= 1 && Number.isInteger(ticks) && size / ticks >= 50);
-    const fresh = way !== lastWay || gap > PAUSE * 2 || (gap > PAUSE && (wheel || size > lastSize)), flick = fresh || size > lastSize * 1.6 + 12;
+    const ticks = Math.abs(e.wheelDeltaY || 0) / 120, notch = ticks ? size / ticks : 0;
+    const wheel = e.deltaMode > 0 || (Number.isInteger(ticks) && notch >= 50 && (!lastNotch || notch === lastNotch));
+    const fresh = way !== lastWay || gap > PAUSE * 2 || (gap > PAUSE && (wheel || size > lastSize)), flick = fresh || (lastSize < peak * .6 && size > lastSize * 1.6 + 12);
+    peak = flick ? size : Math.max(peak, size);
     if (way !== lastWay) effort = [];
-    lastWheel = now; lastWay = way; lastSize = size;
-    if (wheel) effort.push([now, (ticks || 1) / NOTCHES]); else if (flick && now - (effort.at(-1)?.[0] ?? 0) > 120) effort.push([now, 1 / FLICKS]);
+    lastWheel = now; lastWay = way; lastSize = size; lastNotch = notch;
+    if (wheel) effort.push([now, (ticks || 1) / NOTCHES]); else if (flick && now - (effort.at(-1)?.[0] ?? -1e9) > 200) effort.push([now, 1 / FLICKS]);
     effort = effort.filter(([at]) => now - at < RECENT);
     // Ordinary scrolling, however it is chopped up, plays one transition at full length.
     const racing = effort.reduce((sum, [, x]) => sum + x, 0) > .99;

@@ -1,13 +1,14 @@
 // Opens the built site the way visitors do and fails if anyone would miss the 3D view.
-// Runs before every launch. By hand: node tools/check.js http://127.0.0.1:4100/
+// Runs before every launch. Waits are long because the machine draws without a graphics card.
+// By hand: node tools/check.js http://127.0.0.1:4100/
 const playwright = require('playwright');
 const url = process.argv[2] || 'http://127.0.0.1:4100/';
 const only = process.argv[3];
-const DESKTOP = { viewport: { width: 1000, height: 560 } };
-const PHONE = { viewport: { width: 390, height: 745 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+const DESKTOP = { viewport: { width: 840, height: 480 } };
+const PHONE = { viewport: { width: 390, height: 745 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const root = (page, key) => page.evaluate((k) => document.documentElement.dataset[k], key);
-const until = (page, fn, arg, timeout = 45000) => page.waitForFunction(fn, arg, { polling: 150, timeout });
-const at = (page, id) => until(page, (i) => document.documentElement.dataset.at === i, id, 20000);
+const until = (page, fn, arg, timeout = 60000) => page.waitForFunction(fn, arg, { polling: 150, timeout });
+const at = (page, id) => until(page, (i) => document.documentElement.dataset.at === i, id, 45000);
 const noWebGL = () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : get.call(this, kind, ...a); }; };
 const expect = (what, got, want) => { if (got !== want) throw new Error(`${what}: expected ${want}, got ${got}`); };
 

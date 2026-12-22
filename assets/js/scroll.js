@@ -39,6 +39,7 @@ export function createScroll({ enabled, calm, onMove }) {
     const now = performance.now(); let t = place();
     if (travel) {
       if (Math.abs(t - travel.t) < .02 || now > travel.end) travel = null;
+      else travel.end = now + 2600;  // still moving, however slowly
       last = t; onMove(t); return;
     }
     if (held !== null) {

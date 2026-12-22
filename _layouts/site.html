@@ -73,6 +73,7 @@
       {% if p.scene_steps %}<ol class="stages" data-steps data-scene-only>{% for s in p.scene_steps %}<li{% if forloop.first %} data-current{% endif %}><strong>{{ s[0] }}</strong><span>{{ s[1] }}</span></li>{% endfor %}</ol>{% endif %}
       {% if p.steps %}<dl class="facts" data-page-only>{% for s in p.steps %}<div><dt>{{ s[0] }}</dt><dd>{{ s[1] }}</dd></div>{% endfor %}</dl>{% endif %}
       {% if p.facts %}<dl class="facts" data-page-only>{% for s in p.facts %}<div><dt>{{ s[0] }}</dt><dd>{{ s[1] }}</dd></div>{% endfor %}</dl>{% endif %}
+      {% if p.credit %}<p class="credit">{{ p.credit }}</p>{% endif %}
       {% include media.html project=p.id %}
     </section>
     {% endfor %}

@@ -37,6 +37,9 @@ featured:
     scene_steps:
       - ["Collect", "I wrote C++ firmware for a Carloop adapter that asks the car for RPM, speed and engine load."]
       - ["Display", "The readings go through Particle Cloud into InfluxDB, and I charted them in Grafana."]
+    credit: >-
+      Car model based on “2014 Lexus IS F-Sport (XE30)” by supercarmodels on Sketchfab,
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC Attribution</a>, modified.
     link: ["Arcadia capstone record", "https://scholarworks.arcadia.edu/showcase/2023/comp_sci_math/5/"]
     facts:
       - ["Path", "2016 Lexus, OBD-II, Carloop, Particle Cloud, InfluxDB, Grafana."]

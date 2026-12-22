@@ -45,7 +45,12 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
   const tags = [], videos = [], clickable = [];
   const loadImage = (path) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = mediaURL(path); });
   const ctx = {
-    lowPower, roles, person, clickable, dark: 0,
+    lowPower, lite: !!lite, roles, person, clickable, dark: 0, env: scene.environment,
+    async model(path) {
+      const loader = new T.GLTFLoader(); loader.setMeshoptDecoder(T.MeshoptDecoder);
+      return (await loader.loadAsync(mediaURL(path))).scene;
+    },
+    prepare: (object) => warm(object),
     invalidate: () => { dirty = true; },
     image: loadImage,
     label(text, from, to, align = 'right') {
@@ -142,7 +147,9 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     scene.background.copy(NIGHT).lerp(DAY, light);
     scene.environmentIntensity = lerp(.27, .82, light);
     key.intensity = lerp(.12, 2.6, light);
-    lamp.intensity = lerp(120, 0, light); lamp.position.set(tgt.x - 3, 7.5, tgt.z + 2.5);
+    // Higher and softer over the car, whose lacquer would mirror it as a hot spot.
+    const shiny = ease(t, 13.7, 14.6) * (1 - ease(t, 18, 18.7));
+    lamp.intensity = lerp(lerp(120, 95, shiny), 0, light); lamp.position.set(tgt.x - 3 + shiny * 5, 7.5 + shiny * 5, tgt.z + 2.5 - shiny * 4);
     floor.material.opacity = lerp(0, .24, light);
     bloom.strength = lerp(.42, 0, light);
     focusMat.uniforms.uFocus.value = camera.position.distanceTo(tgt);
@@ -198,13 +205,13 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
 
   // Get every material and picture onto the graphics card while nothing is moving, so
   // nothing stalls the first time it comes into view.
-  async function warm() {
+  async function warm(object = scene) {
     try {
       renderer.setRenderTarget(lite ? null : main);
-      const done = renderer.compileAsync(scene, camera);
+      const done = renderer.compileAsync(object, camera, scene);
       renderer.setRenderTarget(null); await done;
       const maps = new Set();
-      scene.traverse((o) => { for (const m of [o.material].flat()) if (m?.map && !m.map.isVideoTexture) maps.add(m.map); });
+      object.traverse((o) => { for (const m of [o.material].flat()) if (m?.map && !m.map.isVideoTexture) maps.add(m.map); });
       for (const map of maps) {
         await new Promise((ok) => setTimeout(ok, 40));
         while (moving) await new Promise((ok) => setTimeout(ok, 200));
@@ -284,7 +291,8 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     pause() { running = false; videos.forEach((e) => e.v.pause()); },
     stop() { api.active = false; api.pause(); },
     // Draw one exact frame. Used for the first paint and for tests.
-    still(t, time = 1) { goal = cur = t; fresh = true; pose(t, time); draw(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    still(t, time = 1) { goal = cur = t; fresh = ctx.still = true; pose(t, time); draw(); ctx.still = false; return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+    get car() { return ctx.car; },
     resize, refit() { layout(); dirty = true; },
   };
   // Draw the opening frame now, so a GPU that cannot do it is caught here. Never judge by
@@ -301,7 +309,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
   }
   if (gl.isContextLost()) broken = 'context lost';
   if (broken) { renderer.dispose(); throw new Error(broken); }
-  warm();
+  warm().then(() => parts.forEach((p) => p.load?.()));
   return api;
 }
 

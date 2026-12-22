@@ -31,4 +31,6 @@ Before every launch, `tools/check.js` opens the built site as a desktop, a phone
 
 After changing the scene, redraw the frames with `node tools/film.js http://127.0.0.1:4100/`.
 
+The car in the telemetry section is `assets/media/car/lexus-is250.glb`, based on “2014 Lexus IS F-Sport (XE30)” by supercarmodels on Sketchfab (CC Attribution, modified). Keep the credit on the page. If the file cannot load, the scene draws a simpler car instead.
+
 To show another job as a memory module, give it an `added` label in `_data/experience.yml`, raise `JOBS.count` in `assets/js/scene/timeline.js`, and move the later times in `timeline.js`, `parts.js` and `index.js` along by `JOBS.gap`. A new length also has to go in `assets/css/site.css` (body height), `tools/film.js` and `assets/js/film.js`.

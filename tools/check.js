@@ -46,6 +46,15 @@ const checks = {
     await p.tap('.bar a[href="#contact"]'); await at(p, 'contact');
     await p.fill('#c-message', 'hello'); expect('typing', await p.inputValue('#c-message'), 'hello');
   }],
+  'each job gets its own stop': [PHONE, null, async (p) => {
+    await started(p, 'lite'); await p.tap('.bar a[href="#experience"]'); await at(p, 'experience');
+    const jobs = await p.locator('.jobs [data-role] [data-company]').allTextContents();
+    for (const [i, name] of jobs.reverse().entries()) {
+      if (i) await p.tap('.turn [data-on]');
+      await until(p, (n) => document.querySelector('.jobs [data-current] [data-company]')?.textContent === n, name, 45000);
+      expect('section', await root(p, 'at'), 'experience'); await p.waitForTimeout(1500);
+    }
+  }],
   'privacy browser that blanks pixel reads': [DESKTOP, () => { WebGL2RenderingContext.prototype.readPixels = () => {}; WebGLRenderingContext.prototype.readPixels = () => {}; }, (p) => started(p, 'full')],
   'one out-of-date cached file': [DESKTOP, null, (p) => started(p, 'full'), async (p) => {
     let first = true;

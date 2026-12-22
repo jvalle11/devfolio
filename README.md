@@ -30,3 +30,5 @@ If the full scene cannot start, or the browser drops it, the site tries a lighte
 Before every launch, `tools/check.js` opens the built site as a desktop, a phone, a privacy browser and others, and stops the launch if 3D does not start. Run it yourself with `node tools/check.js http://127.0.0.1:4100/` (needs Playwright).
 
 After changing the scene, redraw the frames with `node tools/film.js http://127.0.0.1:4100/`.
+
+To show another job as a memory module, give it an `added` label in `_data/experience.yml`, raise `JOBS.count` in `assets/js/scene/timeline.js`, and move the later times in `timeline.js`, `parts.js` and `index.js` along by `JOBS.gap`. A new length also has to go in `assets/css/site.css` (body height), `tools/film.js` and `assets/js/film.js`.

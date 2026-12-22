@@ -4,24 +4,25 @@
 # - The vision studies have no published demo or accuracy figures.
 featured:
   - id: "delivery"
-    title: "Taking AI projects from request to rollout"
+    title: "AI projects, from discovery to upkeep"
     summary: >-
-      At AJAIA I was the technical project manager on AI implementation for client
-      and internal teams. I wrote the requirements, ran QA, and got people
-      onboarded and supported at launch.
-    steps:
-      - ["Discovery", "Map how the work is done today, who owns it, and what limits it."]
+      At AJAIA I was the technical project manager for AI implementation. Here is
+      how I take a project through, using a support inbox assistant as the example.
+    scene_steps: &stages
+      - ["Discovery", "Map how the work is done today and where it slows down."]
       - ["Requirements", "Write down what has to work and how we will check it."]
-      - ["Implementation", "Track the build, its blockers and its dependencies with engineering."]
-      - ["Readiness", "Test the full path, including access, failures and support."]
-      - ["Rollout", "Release with guides, training and a named owner for each issue."]
+      - ["Development", "Build it in small pieces, with a person kept in the loop."]
+      - ["Testing", "Try the full path, including the ways it can fail."]
+      - ["Rollout", "Start with a pilot group, with guides, training and support."]
+      - ["Maintenance", "Watch real use, fix what comes up, and plan what is next."]
+    steps: *stages
 
   - id: "automation"
     title: "Automation for small businesses"
     summary: >-
-      I co-founded Business Solutions Agency and lead its development. We build
-      a client's website and connect it to the tools behind it, such as CRM,
-      scheduling, email, payments and support.
+      I co-founded Business Solutions Agency and lead its development. Someone
+      fills in a form on a client's website, and the CRM, calendar, email, invoice
+      and support desk are updated without anyone retyping it.
     facts:
       - ["My role", "Co-founder and lead developer, from first call to launch and upkeep."]
       - ["Built with", "WordPress, GoHighLevel, PHP, JavaScript, Python, AWS, Cloudways, APIs and webhooks."]
@@ -29,9 +30,11 @@ featured:
   - id: "telemetry"
     title: "Reading a Lexus over CAN bus"
     summary: >-
-      My 2023 capstone at Arcadia. C++ firmware on a Carloop asks the car for RPM,
-      speed and engine load. Particle Cloud passes the readings to InfluxDB, and
-      Grafana charts them.
+      My 2023 capstone at Arcadia turned a car's own signals into a dashboard you
+      can open in a browser.
+    scene_steps:
+      - ["Collect", "C++ firmware on a Carloop asks the car for RPM, speed and engine load."]
+      - ["Display", "Particle Cloud and InfluxDB carry and store the readings. Grafana charts them."]
     link: ["Arcadia capstone record", "https://scholarworks.arcadia.edu/showcase/2023/comp_sci_math/5/"]
     facts:
       - ["Path", "2016 Lexus, OBD-II, Carloop, Particle Cloud, InfluxDB, Grafana."]
@@ -40,9 +43,15 @@ featured:
   - id: "vision"
     title: "Computer vision studies"
     summary: >-
-      Two Python projects. One ranks faces by similarity using FaceNet
-      embeddings. The other reads contact details off scanned cards with OpenCV
-      and Tesseract.
+      Two Python projects that turn pictures into something software can use.
+    scene_note: "That is my photo, going through the same steps."
+    scene_steps:
+      - ["Find the face", "Locate the face in a photo or webcam frame."]
+      - ["Turn it into numbers", "FaceNet describes the face as a list of numbers, so two photos can be compared."]
+      - ["Read a card", "A second project uses OpenCV and Tesseract to pull contact details off a scanned card."]
+    facts:
+      - ["Face similarity", "FaceNet embeddings, ranked against a small image set by cosine similarity."]
+      - ["Card reader", "OpenCV cleans up the scan and Tesseract extracts the contact details."]
 
   - id: "scripting"
     title: "FiveM server scripting"

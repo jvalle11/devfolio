@@ -1,29 +1,29 @@
-# Newest first. `stick: true` roles appear as memory modules in the 3D scene.
+# Newest first. Jobs with `added` appear as memory modules in the 3D scene.
 - company: "AJAIA"
+  added: "AI delivery"
   title: "Technical Project Manager, AI Implementation"
   dates: "Apr 2026 – Jul 2026"
-  stick: true
   summary: "Ran AI implementation and rollout work across clients, product and engineering."
 - company: "Business Solutions Agency"
+  added: "Automation"
   title: "Co-Founder and Lead Developer"
   dates: "Oct 2024 – Present"
   current: true
-  stick: true
   summary: "Websites, custom software and automation for small businesses."
 - company: "DeepShot AI"
+  added: "Machine learning"
   title: "ML Development Contributor"
   dates: "Aug 2024 – May 2026"
-  stick: true
   summary: "Prepared training and test data, checked model output, and hunted edge cases."
 - company: "Tapestry"
+  added: "Data"
   title: "Data Analyst Specialist"
   dates: "Mar 2024 – Aug 2024"
-  stick: true
   summary: "Cleaned, validated and reported on business data with Excel, SQL and Pandas."
 - company: "Hasbro"
+  added: "3D modeling"
   title: "3D Modeling Intern"
   dates: "Dec 2021 – May 2022"
-  stick: true
   summary: "Broke complex molds into modular 3D parts in Blender and CAD."
 - company: "Arcadia University"
   title: "Community-Based Work-Study"

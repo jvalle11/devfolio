@@ -1,4 +1,24 @@
-- ["Languages", "JavaScript, Python, C++, PHP, SQL, Lua, HTML and CSS"]
-- ["Integration", "APIs, webhooks, WordPress, GoHighLevel, CRM and CMS platforms"]
-- ["Data and vision", "Pandas, OpenCV, FaceNet, Tesseract, InfluxDB, Grafana"]
-- ["Delivery", "Requirements, QA, onboarding, documentation, rollout"]
+groups:
+  - ["AI", "Implementation, workflow assistants, evaluation, Claude"]
+  - ["Automation", "APIs, webhooks, CRM and CMS integrations"]
+  - ["Development", "JavaScript, Python, PHP, SQL, C++, WordPress, AWS"]
+  - ["Data and vision", "Pandas, OpenCV, FaceNet, Tesseract, Grafana"]
+
+# Chips on the board, in landing order. kind: 0 AI and data, 1 code, 2 platforms.
+chips:
+  - {name: "Claude", kind: 0}
+  - {name: "Python", kind: 1}
+  - {name: "APIs", kind: 2}
+  - {name: "OpenCV", kind: 0}
+  - {name: "JavaScript", kind: 1}
+  - {name: "Webhooks", kind: 2}
+  - {name: "Pandas", kind: 0}
+  - {name: "SQL", kind: 1}
+  - {name: "WordPress", kind: 2}
+  - {name: "FaceNet", kind: 0}
+  - {name: "PHP", kind: 1}
+  - {name: "AWS", kind: 2}
+  - {name: "Tesseract", kind: 0}
+  - {name: "Git", kind: 1}
+  - {name: "GoHighLevel", kind: 2}
+  - {name: "Grafana", kind: 0}

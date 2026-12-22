@@ -3,122 +3,98 @@
 import * as T from '../../vendor/three.min.js';
 import { mat, paint, print, box, cyl, plate, at, shade } from './kit.js';
 import { ease, span, outCubic, outBack, lerp, clamp } from './util.js';
-import { W, D } from './board.js';
+import { route } from './board.js';
+import { stages, tools, scanCard, scanFields, bootScreen } from './screens.js';
 
 const INTER = '"Host Grotesk", system-ui, sans-serif';
 const accent = '#ff4a1c';
 
-// ---------------------------------------------------------------- processor: AI delivery
+// ---------------------------------------------------------------- AI delivery: six stages of one project, stacked into a chip
 
 export function processor(ctx) {
   const group = at(new T.Group(), 0, 0, -.5);
-  const layers = [];
-  const add = (name, y, build) => { const g = new T.Group(); build(g); group.add(g); layers.push({ g, y, name }); };
+  const base = new T.Group(); group.add(base);
+  base.add(at(box(5.8, .22, 5.8, mat.plastic, .05), 0, .13, 0), at(box(5.1, .14, 5.1, mat.substrate, .04), 0, .31, 0));
+  const lid = new T.Group(); group.add(lid);
+  lid.add(at(box(4.6, .16, 4.6, mat.steel, .06, 4), 0, .08, 0), at(box(3.8, .16, 3.8, mat.steel, .06, 4), 0, .2, 0));
+  lid.add(at(print([['Joshua Valle', 1, 600], ['AI and automation', .6]], { w: 3.1, h: 1, size: 58, color: '#4b4e50', res: 150 }), .1, .286, .7));
 
-  add('Discovery', 0, (g) => {
-    g.add(at(box(5.8, .22, 5.8, mat.plastic, .05), 0, .13, 0));
-    const pts = new T.InstancedMesh(new T.CylinderGeometry(.035, .05, .1, 8), mat.gold, 26 * 26);
-    const o = new T.Object3D(); let n = 0;
-    for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) {
-      if (i > 8 && i < 17 && j > 8 && j < 17) continue;
-      o.position.set(-2.5 + i * .2, .28, -2.5 + j * .2); o.updateMatrix(); pts.setMatrixAt(n++, o.matrix);
-    }
-    pts.count = n; g.add(pts);
+  const w = 5.6, h = 3.5;
+  const sheets = stages.map((make, i) => {
+    const pivot = new T.Group(), flat = new T.Group(); pivot.add(flat); group.add(pivot);
+    flat.add(at(box(w + .12, h + .12, .07, mat.darkAlu, .03), 0, h / 2, -.04));
+    const m = new T.MeshBasicMaterial({ color: 0xffffff });
+    const face = new T.Mesh(new T.PlaneGeometry(w, h), m); face.position.set(0, h / 2, .002); flat.add(face);
+    return { pivot, m, make, i, come: 4.8 + i * .85, rest: 1.5 + i * .4 };
   });
-  add('Requirements', .3, (g) => {
-    g.add(at(box(5.1, .14, 5.1, mat.substrate, .04), 0, .07, 0));
-    const caps = new T.InstancedMesh(new T.BoxGeometry(.16, .08, .09), mat.tin, 48);
-    const o = new T.Object3D();
-    for (let i = 0; i < 48; i++) {
-      const s = i % 4, k = Math.floor(i / 4) * .32 - 1.76;
-      o.position.set(s < 2 ? (s ? 2.25 : -2.25) : k, .18, s < 2 ? k : s === 2 ? 2.25 : -2.25);
-      o.rotation.y = s < 2 ? Math.PI / 2 : 0; o.updateMatrix(); caps.setMatrixAt(i, o.matrix);
-    }
-    g.add(caps);
-  });
-  add('Implementation', .44, (g) => {
-    const tex = paint(512, 512, (c) => {
-      c.fillStyle = '#8d9099'; c.fillRect(0, 0, 512, 512);
-      const cell = (x, y, w, h, d) => {
-        c.fillStyle = `hsl(${210 + (x * 7 + y * 3) % 60} ${10 + d * 5}% ${20 + (x * 13 + y * 7) % 20}%)`; c.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
-        if (d < 8 && w > 22 && h > 22) {
-          const k = .34 + ((x * 31 + y * 17 + d * 53) % 32) / 100;
-          if (w > h) { cell(x, y, w * k, h, d + 1); cell(x + w * k, y, w * (1 - k), h, d + 1); }
-          else { cell(x, y, w, h * k, d + 1); cell(x, y + h * k, w, h * (1 - k), d + 1); }
-        }
-      };
-      cell(8, 8, 496, 496, 0);
-    });
-    const m = mat.die.clone(); m.map = tex; m.color.set(0xffffff);
-    const die = box(2.5, .1, 2.5, mat.die, .02);
-    const top = new T.Mesh(new T.PlaneGeometry(2.44, 2.44), m); top.rotation.x = -Math.PI / 2; top.position.y = .106;
-    g.add(at(die, 0, .05, 0), top);
-  });
-  add('Readiness', .44, (g) => {
-    const s = new T.Shape(); s.moveTo(-2, -2); s.lineTo(2, -2); s.lineTo(2, 2); s.lineTo(-2, 2);
-    const h = new T.Path(); h.moveTo(-1.55, -1.55); h.lineTo(-1.55, 1.55); h.lineTo(1.55, 1.55); h.lineTo(1.55, -1.55); s.holes.push(h);
-    const geo = new T.ExtrudeGeometry(s, { depth: .16, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 });
-    geo.rotateX(-Math.PI / 2);
-    g.add(shade(new T.Mesh(geo, mat.gold)));
-  });
-  add('Rollout', .62, (g) => {
-    g.add(at(box(4.5, .16, 4.5, mat.steel, .06, 4), 0, .08, 0), at(box(3.7, .16, 3.7, mat.steel, .06, 4), 0, .2, 0));
-    g.add(at(print([['Joshua Valle', 1, 600], ['AI delivery', .62], ['2026', .62]], { w: 3, h: 1.1, size: 58, color: '#55585a', res: 150 }), .1, .286, .75));
-  });
-
-  layers.forEach((l, i) => {
-    const land = 4.25 + i * .42;
-    const label = ctx.label(l.name, land + .3, 6.95);
-    l.update = (t) => {
-      const fall = outCubic(span(t, land, land + .55));
-      const open = .35 + i * .92;
-      const shut = ease(t, 6.75 + i * .02, 7.2);
-      l.g.visible = t > land;
-      l.g.position.y = lerp(lerp(open + 9, open, fall), l.y, shut);
-      l.g.rotation.y = (1 - fall) * .9;
-      label.pos.set(2.7, l.g.position.y + .1, -.5 + 1.8);
-    };
-  });
-  return { group, update: (t) => { group.visible = t > 4.2; layers.forEach((l) => l.update(t)); } };
+  return {
+    group,
+    update(t) {
+      group.visible = t > 4.05;
+      base.position.y = (1 - outCubic(span(t, 4.05, 4.6))) * 8;
+      const shut = ease(t, 10.0, 10.45);
+      for (const s of sheets) {
+        s.pivot.visible = t > s.come && t < 10.5;
+        if (t > s.come - 1.2 && !s.m.map) { s.m.map = s.make(); s.m.needsUpdate = true; }
+        const e = outCubic(span(t, s.come, s.come + .35));
+        const last = s.i === sheets.length - 1;
+        const down = last ? ease(t, 9.7, 10.05) : ease(t, s.come + .62, s.come + 1.02);
+        // Upright and readable first, then laid on the stack, then pressed into the chip.
+        const stackY = lerp(s.rest * .55 + .1, .42 + s.i * .03, shut);
+        s.pivot.position.set(0, lerp(lerp(9.5, 2.75, e), stackY, down), lerp(0, h / 2, down));
+        s.pivot.rotation.x = lerp(-.1, -Math.PI / 2, down);
+        s.pivot.scale.setScalar(lerp(1, .78, shut));
+        s.m.color.setScalar(.97);
+      }
+      lid.visible = t > 10.05; lid.position.y = lerp(9, .6, outCubic(span(t, 10.05, 10.55)));
+    },
+  };
 }
 
-// ---------------------------------------------------------------- linked modules: automation
+// ---------------------------------------------------------------- automation: one form submission reaching every tool
 
 export function automation(ctx) {
   const group = new T.Group();
   const nodes = [
-    ['Website form', -11, -2.6], ['Workflow', -8.4, -2.6],
-    ['CRM', -5.3, -5.6], ['Scheduling', -5.3, -4.1], ['Email', -5.3, -2.6], ['Payments', -5.3, -1.1], ['Support', -5.3, .4],
-  ].map(([name, x, z], i) => {
-    const hub = i === 1, s = hub ? 1.9 : 1.05;
+    ['Form', 'form', -11, -2.6], ['Automation', 'hub', -8.4, -2.6],
+    ['CRM', 'crm', -5.2, -5.8], ['Calendar', 'calendar', -5.2, -4.2], ['Email', 'email', -5.2, -2.6], ['Invoice', 'invoice', -5.2, -1], ['Support', 'chat', -5.2, .6],
+  ].map(([name, art, x, z], i) => {
+    const hub = i === 1, s = hub ? 2.1 : i ? 1.32 : 1.7;
     const g = at(new T.Group(), x, 0, z);
-    g.add(at(box(s, .34, s, hub ? mat.steel : mat.plastic, .08), 0, .2, 0));
     const led = new T.MeshBasicMaterial({ color: 0x000000 });
-    if (hub) {
-      const ring = new T.Mesh(new T.RingGeometry(.5, .56, 64), led); ring.rotation.x = -Math.PI / 2; ring.position.y = .38; g.add(ring);
-    } else {
-      const dot = new T.Mesh(new T.BoxGeometry(.5, .02, .07), led); dot.position.set(0, .375, .3); g.add(dot);
-    }
+    g.add(at(box(s, .34, s, hub ? mat.steel : mat.plastic, .08), 0, .24, 0), at(box(s + .1, .06, s + .1, led, .03), 0, .06, 0));
+    const face = new T.Mesh(new T.PlaneGeometry(s * .88, s * .88), new T.MeshBasicMaterial({ map: tools[art](), color: 0xffffff }));
+    face.rotation.x = -Math.PI / 2; face.position.y = .418; g.add(face);
     group.add(g);
-    const land = 7.7 + i * .13;
-    const label = ctx.label(name, land + .5, 10.5, i < 2 ? 'center' : 'right');
-    label.pos.set(x + (i < 2 ? 0 : .65), i < 2 ? .9 : .4, i < 2 ? z - .9 : z);
-    return { g, led, land, i };
+    const label = ctx.label(name, 10.9 + i * .1, 13.9, i < 2 ? 'center' : 'right');
+    label.pos.set(x + (i < 2 ? 0 : s / 2 + .1), .5, i < 2 ? z - s / 2 - .45 : z);
+    return { g, led, face, land: 10.5 + i * .1, i };
   });
-  const screen = display(ctx, { w: 5.2, h: 3.15, video: 'automation/automation-loop', from: 7.6, to: 11, dim: .62, media: 'automation' });
-  at(screen.group, -8, .02, -7.2); group.add(screen.group);
+  // The message itself, travelling form to hub to each tool.
+  const lines = [[[-10, -2.6], [-9.4, -2.6]], ...nodes.slice(2).map((n) => route(-7.5, -2.6 + (n.g.position.z + 2.6) * .3, -5.8, n.g.position.z, .3))];
+  const dots = lines.map(() => { const d = new T.Mesh(new T.RoundedBoxGeometry(.3, .16, .2, 2, .05), new T.MeshBasicMaterial({ color: accent })); group.add(d); return d; });
+  const walk = (pts, k) => {
+    const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])); let d = k * seg.reduce((a, b) => a + b, 0), i = 0;
+    while (i < seg.length - 1 && d > seg[i]) d -= seg[i++];
+    const u = seg[i] ? Math.min(1, d / seg[i]) : 0; return [lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u)];
+  };
   return {
     group,
     update(t, time) {
-      group.visible = t > 7.5;
+      group.visible = t > 10.4 ;
+      const beat = (time * .42) % 1, on = ease(t, 11.4, 11.9);
+      dots.forEach((d, i) => {
+        const k = i ? span(beat, .34, .66) : span(beat, 0, .22);
+        d.visible = on > .5 && k > 0 && k < 1; if (!d.visible) return;
+        const [x, z] = walk(lines[i], k); d.position.set(x, .14, z);
+      });
       for (const n of nodes) {
         const e = outBack(span(t, n.land, n.land + .5));
         n.g.visible = t > n.land; n.g.position.y = (1 - e) * 4;
-        const beat = Math.max(0, Math.sin(time * 2.2 - (n.i === 0 ? 0 : n.i === 1 ? .8 : 1.8))) ** 6;
-        const on = ease(t, n.land + .4, n.land + .7);
-        n.led.color.setRGB(1, .62, .38).multiplyScalar(on * (.35 + beat * 1.9));
+        const hit = n.i === 0 ? 1 - span(beat, 0, .15) : n.i === 1 ? span(beat, .2, .24) * (1 - span(beat, .3, .5)) : span(beat, .64, .68) * (1 - span(beat, .75, 1));
+        n.led.color.setRGB(1, .3, .1).multiplyScalar(on * (.12 + hit * 1.6));
+        n.face.material.color.setScalar(lerp(.95, .72 + hit * .2, ctx.dark));
       }
-      screen.update(t, outCubic(span(t, 8, 8.8)));
     },
   };
 }
@@ -151,60 +127,132 @@ function display(ctx, { w, h, image, video, from, to, dim = .9, lean = .07, medi
   };
 }
 
-// ---------------------------------------------------------------- vehicle connector and the capstone photos
+// ---------------------------------------------------------------- telemetry: the car the readings came from
+
+// A sedan lofted from side and top profiles. Length runs along x, nose at -x.
+function sedan() {
+  const lerpKeys = (keys, x) => { let i = 0; while (i < keys.length - 2 && x > keys[i + 1][0]) i++; const [a, b] = [keys[i], keys[i + 1]]; const u = clamp((x - a[0]) / (b[0] - a[0])), s = u * u * (3 - 2 * u); return lerp(a[1], b[1], lerp(u, s, .6)); };
+  const top = [[-3.8, .82], [-3.45, 1.08], [-2.2, 1.3], [-1.35, 1.42], [-.15, 2.2], [.7, 2.32], [1.6, 2.2], [2.75, 1.58], [3.45, 1.54], [3.8, 1.2]];
+  const belt = [[-3.8, .74], [-3.4, .98], [-2, 1.2], [-1.2, 1.3], [0, 1.36], [2.6, 1.44], [3.5, 1.4], [3.8, 1.1]];
+  const half = [[-3.8, .95], [-3.45, 1.28], [-2.6, 1.46], [0, 1.5], [2.6, 1.46], [3.5, 1.3], [3.8, 1.02]];
+  const roof = [[-3.8, .8], [-2.2, 1.12], [-1.35, 1.2], [-.1, .98], [1.5, .96], [2.8, 1.1], [3.8, .85]];
+  const NX = 84, ring = (x) => {
+    const w = lerpKeys(half, x), y1 = lerpKeys(belt, x), y2 = Math.max(y1 + .02, lerpKeys(top, x)), r = Math.min(w * .97, lerpKeys(roof, x)), y0 = .34 + .12 * Math.max(0, Math.abs(x) - 3.2);
+    const p = [[w * .9, y0], [w * .985, y0 + .16], [w, (y0 + y1) / 2], [w * .985, y1 - .1], [w * .95, y1], [lerp(w * .95, r, .5), lerp(y1, y2, .52)], [r, y2 - .1], [r * .84, y2 - .015], [0, y2 + .02]];
+    return [...p, ...p.slice(0, -1).reverse().map(([a, b]) => [-a, b])];
+  };
+  const M = 17, pos = [], idx = [];
+  for (let i = 0; i <= NX; i++) { const x = -3.8 + 7.6 * i / NX; ring(x).forEach(([z, y]) => pos.push(x, y, z)); }
+  for (let i = 0; i < NX; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b = a + M; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  for (const i of [0, NX]) for (let j = 1; j < M - 1; j++) { const a = i * M; idx.push(...(i ? [a, a + j, a + j + 1] : [a, a + j + 1, a + j])); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const at3 = (x, j) => { const [z, y] = ring(x)[j]; return [x, y, z]; };
+  // Drawn lines: shoulder, window line, roof rails, pillars and door cuts.
+  const strokes = [];
+  const line = (pts, r = .013) => strokes.push(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), 48, r, 6));
+  const along = (j, a, b) => Array.from({ length: 24 }, (_, i) => at3(a + (b - a) * i / 23, j));
+  for (const m of [(j) => j, (j) => 16 - j]) {
+    line(along(m(4), -3.7, 3.7)); line(along(m(6), -1.35, 2.75)); line(along(m(1), -2.0, 1.6), .018);
+    for (const x of [-1.25, .55, 2.45]) line([at3(x, m(1)), at3(x, m(2)), at3(x, m(3)), at3(x, m(4))], .009);
+    line([at3(.55, m(4)), at3(.55, m(5)), at3(.55, m(6))], .02);
+  }
+  for (const cx of [-2.35, 2.35]) for (const z of [-1, 1]) line(Array.from({ length: 13 }, (_, i) => { const a = Math.PI * i / 12; return [cx + Math.cos(a) * .76, .56 + Math.sin(a) * .76, z * 1.5]; }), .02);
+  for (const x of [-3.42, -1.35, -.15, 1.6, 2.75]) line(Array.from({ length: 9 }, (_, i) => at3(x, 4 + i)), .012);
+  return { body: g, lines: T.mergeGeometries(strokes) };
+}
 
 export function telemetry(ctx) {
   const group = new T.Group();
-  const wedge = (w1, w2, h, depth, material, r = .12) => {
-    const s = new T.Shape();
-    s.moveTo(-w1 / 2 + r, 0); s.lineTo(w1 / 2 - r, 0); s.quadraticCurveTo(w1 / 2, 0, w1 / 2, r);
-    s.lineTo(w2 / 2, h - r); s.quadraticCurveTo(w2 / 2, h, w2 / 2 - r, h); s.lineTo(-w2 / 2 + r, h);
-    s.quadraticCurveTo(-w2 / 2, h, -w2 / 2, h - r); s.lineTo(-w1 / 2, r); s.quadraticCurveTo(-w1 / 2, 0, -w1 / 2 + r, 0);
-    const g = new T.ExtrudeGeometry(s, { depth, bevelSize: .03, bevelThickness: .03, bevelSegments: 2 });
-    g.rotateY(Math.PI / 2);
-    return shade(new T.Mesh(g, material));
-  };
-  // Socket on the board edge
-  const socket = new T.Group(); at(socket, 11.3, .02, 1.4);
-  socket.add(wedge(2.6, 2.2, 1.05, 1.1, mat.plastic));
-  // 16-pin plug on its cable
-  const plug = new T.Group();
-  plug.add(at(wedge(2.3, 1.95, .8, .8, mat.white, .1), 0, .13, 0), at(wedge(2.8, 2.4, 1.2, 1.5, mat.epoxy), .75, -.05, 0));
-  const pinM = new T.InstancedMesh(new T.BoxGeometry(.3, .07, .1), mat.gold, 16);
-  const o = new T.Object3D();
-  for (let i = 0; i < 16; i++) { o.position.set(-.1, .36 + (i > 7 ? .32 : 0), (i % 8 - 3.5) * .22); o.updateMatrix(); pinM.setMatrixAt(i, o.matrix); }
-  plug.add(pinM);
-  const curve = new T.CatmullRomCurve3([[2.2, .55, 0], [3.4, .55, 0], [5, .1, .4], [7, -1.6, 1.6], [10, -2.1, 1], [18, -2.1, -4]].map((p) => new T.Vector3(...p)));
-  plug.add(shade(new T.Mesh(new T.TubeGeometry(curve, 80, .24, 14), mat.epoxy)));
-  for (let i = 0; i < 5; i++) plug.add(at(cyl(.34 - i * .02, .34 - i * .02, .09, mat.plastic).rotateZ(Math.PI / 2), 2.35 + i * .17, .55, 0));
-  group.add(socket, plug);
-  const obd = ctx.label('OBD-II port', 11.1, 12.1); obd.pos.set(11.9, 1.5, 1.4); obd.el.dataset.align = 'center';
+  const car = new T.Group(); at(car, 7.8, .06, 4.2); group.add(car);
+  const { body, lines } = sedan();
+  const core = new T.Mesh(body, new T.MeshPhysicalMaterial({ color: 0x1a2027, metalness: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .12, transparent: true, opacity: .78, side: T.DoubleSide }));
+  core.castShadow = true;
+  const rim = new T.Mesh(body, new T.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uOn: { value: 0 } },
+    vertexShader: 'varying vec3 n, v; void main(){ n = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 n, v; uniform float uOn; void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(v))), 2.6); gl_FragColor = vec4(vec3(.62, .76, .95) * f * 1.1, f * uOn); }',
+  }));
+  const ink = new T.MeshBasicMaterial({ color: 0x8fa3b8 });
+  car.add(core, rim, new T.Mesh(lines, ink));
+  const wheel = new T.LatheGeometry([[0, .1], [.12, .12], [.14, .06], [.42, .1], [.46, .17], [.5, .17], [.66, .17], [.7, .1], [.7, -.1], [.66, -.17], [.46, -.17], [0, -.12]].map(([x, y]) => new T.Vector2(x, y)), 48);
+  const spokes = T.mergeGeometries(Array.from({ length: 7 }, (_, i) => { const b = new T.BoxGeometry(.42, .05, .07); b.translate(.26, .12, 0); b.rotateY(i / 7 * Math.PI * 2); return b; }));
+  const rimGeo = new T.LatheGeometry([[.4, .13], [.43, .19], [.5, .2], [.53, .185]].map(([x, y]) => new T.Vector2(x, y)), 48);
+  const chrome = new T.MeshStandardMaterial({ color: 0xd4d8dd, metalness: .85, roughness: .3, emissive: 0x2a3038, side: T.DoubleSide });
+  const wheels = [];
+  for (const x of [-2.35, 2.35]) for (const z of [-1, 1]) {
+    const w = new T.Group(); w.add(shade(new T.Mesh(wheel, mat.epoxy)), new T.Mesh(rimGeo, chrome), new T.Mesh(spokes, chrome)); w.scale.set(.88, 1, .88);
+    const hub = new T.Group(); hub.add(w); hub.rotation.x = z * Math.PI / 2; at(hub, x, .61, z * 1.38); car.add(hub); wheels.push(w);
+  }
+  const lampOn = new T.MeshBasicMaterial({ color: 0 }), tail = new T.MeshBasicMaterial({ color: 0 });
+  for (const z of [-1, 1]) {
+    const l = box(.1, .08, .62, lampOn, .03); l.rotation.y = z * .45; car.add(at(l, -3.6, .92, z * .86));
+    const r = box(.08, .08, .7, tail, .03); r.rotation.y = -z * .3; car.add(at(r, 3.72, 1.18, z * .72));
+  }
+  // The car's own network, from the engine bay to the port under the dash.
+  const bus = new T.CatmullRomCurve3([[-3, .75, 0], [-2.2, .85, .5], [-1.5, .95, .7], [-.95, 1.0, .78]].map((p) => new T.Vector3(...p)));
+  const busMat = new T.MeshBasicMaterial({ color: accent, depthTest: false, transparent: true });
+  const busMesh = new T.Mesh(new T.TubeGeometry(bus, 40, .03, 8), busMat); busMesh.renderOrder = 4;
+  const port = new T.Mesh(new T.RoundedBoxGeometry(.16, .2, .34, 2, .04), busMat); port.position.set(-.92, 1.0, .8); port.renderOrder = 4;
+  const bead = new T.Mesh(new T.SphereGeometry(.085, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(3, 2, 1.5), depthTest: false, transparent: true })); bead.renderOrder = 5;
+  car.add(busMesh, port, bead);
 
-  const row = [
-    ['carloop/vehicle-laptop.webp', 2.5, 3.33, 4.95, .8, 11.5, 13.3, 'setup'],
-    ['carloop/obd-hardware.webp', 2.5, 3.33, 7.8, .8, 11.65, 13.4, 'hardware'],
-    ['carloop/console-results.webp', 2.5, 3.33, 10.65, .8, 11.8, 13.5, 'console'],
-    ['carloop/dashboard.webp', 4.3, 2.33, 5.55, 5, 12.8, 14.9, 'dashboard'],
-    [null, 4.3, 2.42, 10.05, 5, 12.95, 15, 'drive'],
-  ].map(([image, w, h, x, z, from, to, media]) => {
-    const d = display(ctx, { w, h, image, video: image ? null : 'carloop/telemetry-drive', from, to: 15.4, media, dim: media === 'console' ? .6 : .85 });
-    at(d.group, x, .02, z); group.add(d.group);
-    return { d, from, to };
-  });
+  // Photos hang above the place in the car they were taken.
+  const shot = (o) => floating(ctx, o);
+  const shots = [
+    shot({ image: 'carloop/vehicle-laptop.webp', w: 2.25, h: 3, to3: [4.95, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 14.8, to: 16.5, media: 'setup', caption: 'In the car' }),
+    shot({ image: 'carloop/obd-hardware.webp', w: 2.25, h: 3, to3: [7.8, 4.45, 3.0], anchor: [6.88, 1.1, 5.0], from: 15.0, to: 16.6, media: 'hardware', caption: 'OBD-II port' }),
+    shot({ image: 'carloop/console-results.webp', w: 2.25, h: 3, to3: [10.65, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 15.2, to: 16.7, media: 'console', caption: 'Raw readings', dim: .6 }),
+    shot({ image: 'carloop/dashboard.webp', w: 3.95, h: 2.14, to3: [5.7, 4.25, 3.0], anchor: [6.88, 1.1, 5.0], from: 16.6, to: 18.1, media: 'dashboard', caption: 'Charted in Grafana' }),
+    shot({ video: 'carloop/telemetry-drive', w: 3.95, h: 2.22, to3: [9.95, 4.25, 3.0], anchor: [6.88, 1.1, 5.0], from: 16.75, to: 18.1, media: 'drive', caption: 'The recorded drive' }),
+  ];
+  group.add(...shots.map((x) => x.group));
   return {
     group,
-    update(t) {
-      group.visible = t > 9.8; plug.visible = t < 23;
-      const drop = outCubic(span(t, 9.8, 10.4)); socket.position.y = .02 + (1 - drop) * 5;
-      plug.position.set(11.75 + (1 - ease(t, 10.3, 11.3) * (1 - ease(t, 22.4, 23))) * 24, .12, 1.4);
-      const back = ease(t, 13.0, 13.6);
-      row.forEach((r, i) => {
-        const open = outCubic(span(t, r.from, r.from + .6)) * (1 - ease(t, 15, 15.7));
-        r.d.update(t, open, i < 3 ? 1 - back * .75 : 1);
-      });
+    update(t, time) {
+      group.visible = t > 13.7;
+      const come = outCubic(span(t, 13.7, 14.7)), go = ease(t, 27.9, 28.5);
+      car.position.x = 7.8 + (1 - come) * 16; car.visible = go < 1; car.scale.setScalar(Math.max(.001, 1 - go));
+      const drive = ease(t, 16.4, 17);
+      wheels.forEach((w) => { w.rotation.y = car.position.x * 1.4 + (ctx.dark > .5 ? drive * time * 5 : 0); });
+      rim.material.uniforms.uOn.value = ctx.dark;
+      lampOn.color.setRGB(1, .95, .85).multiplyScalar(ctx.dark * (1.2 + drive * 1.6)); tail.color.setRGB(1, .1, .04).multiplyScalar(ctx.dark * 1.3 + .05);
+      ink.color.setHex(0x8fa3b8).multiplyScalar(.25 + ctx.dark * .75);
+      busMat.opacity = ease(t, 14.7, 15.1) * ctx.dark; busMesh.visible = port.visible = bead.visible = busMat.opacity > .01;
+      bead.position.copy(bus.getPoint((time * .8) % 1));
+      shots.forEach((x) => x.update(t));
     },
   };
 }
+
+// A panel that grows out of a point and stays tied to it by a line.
+function floating(ctx, { image, video, texture, w, h, to3, anchor, from, to, media, caption, dim = .88, tie = true }) {
+  const group = new T.Group(), body = new T.Group(); group.add(body);
+  body.add(at(box(w + .12, h + .12, .08, mat.darkAlu, .04), 0, 0, -.05));
+  const m = new T.MeshBasicMaterial({ color: 0x000000 });
+  if (texture) m.map = texture;
+  const face = new T.Mesh(new T.PlaneGeometry(w, h), m); body.add(face);
+  if (media) { face.userData.media = media; ctx.clickable.push({ mesh: face, from: from + .1, to }); }
+  const a = new T.Vector3(...anchor), b = new T.Vector3(...to3), foot = new T.Vector3(b.x, b.y - h / 2 - .06, b.z - .05);
+  const line = new T.Mesh(new T.CylinderGeometry(.012, .012, 1, 6), new T.MeshBasicMaterial({ color: accent }));
+  line.visible = tie; group.add(line);
+  const label = caption && ctx.label(caption, from + .35, to - .25, 'center');
+  if (label) label.pos.set(b.x, b.y + h / 2 + .3, b.z);
+  let asked = false;
+  return {
+    group, label,
+    update(t) {
+      const e = outCubic(span(t, from, from + .5)) * (1 - ease(t, to - .35, to));
+      group.visible = e > .001;
+      if (!asked && !texture && t > from - 3 && t < to + 1) { asked = true; ctx.texture(image, video, from, to).then((tex) => { m.map = tex; m.needsUpdate = true; ctx.invalidate(); }); }
+      if (!group.visible) return;
+      body.position.lerpVectors(a, b, e); body.scale.setScalar(Math.max(.02, e)); body.rotation.x = -.04 * e;
+      m.color.setScalar(m.map ? dim * clamp(e * 1.4) : .01);
+      const end = foot.clone().lerp(a, 1 - e), d = end.clone().sub(a), len = d.length();
+      line.position.copy(a).addScaledVector(d, .5); line.scale.y = Math.max(.001, len); if (len > .001) line.quaternion.setFromUnitVectors(UP, d.normalize());
+    },
+  };
+}
+const UP = new T.Vector3(0, 1, 0);
 
 // ---------------------------------------------------------------- camera module: computer vision
 
@@ -233,38 +281,79 @@ export function lens(ctx) {
   const bed = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ color: 0x05070a })); bed.rotation.x = -Math.PI / 2; bed.position.y = .84; group.add(bed);
   const px = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: new T.Color(1.25, 1.25, 1.25) }), N * N);
   px.frustumCulled = false; px.visible = false; group.add(px);
-  const lum = new Float32Array(N * N);
+  const lum = new Float32Array(N * N), mean = new Float32Array(128), shades = [];
+  const col = new T.Color(), tone = new T.Color(), LOW = new T.Color('#2b2f33'), HIGH = new T.Color(accent);
+
+  // Face box and landmarks, placed by hand on this photo (fractions of its width).
+  const marks = new T.Group(), frame = new T.Group(); group.add(marks);
+  const marksMat = new T.MeshBasicMaterial({ color: new T.Color(accent), transparent: true, depthTest: false });
+  const P = (x, y) => [(x - .5) * S, .97, (y - .5) * S];
+  const rod = (a, b, r = .0045) => { const v = new T.Vector3(...b).sub(new T.Vector3(...a)); const c = new T.Mesh(new T.CylinderGeometry(r, r, v.length(), 6), marksMat); c.position.set(...a).addScaledVector(v, .5); c.quaternion.setFromUnitVectors(UP, v.normalize()); c.renderOrder = 6; return c; };
+  const [L, R, Tp, Bt] = [.29, .72, .055, .625], cx = (L + R) / 2, cy = (Tp + Bt) / 2, arm = .09;
+  frame.position.set(...P(cx, cy)); frame.position.y = 0;
+  for (const [x, y, sx, sy] of [[L, Tp, 1, 1], [R, Tp, -1, 1], [L, Bt, 1, -1], [R, Bt, -1, -1]]) for (const [ax, ay] of [[sx * arm, 0], [0, sy * arm]]) {
+    const r = rod(P(x, y), P(x + ax, y + ay), .008); r.position.sub(frame.position); frame.add(r);
+  }
+  marks.add(frame);
+  const pts = [[.36, .27], [.455, .27], [.535, .265], [.625, .27], [.375, .312], [.413, .312], [.445, .31], [.54, .31], [.577, .312], [.612, .312], [.487, .31], [.487, .38], [.45, .392], [.525, .39], [.417, .468], [.48, .457], [.56, .468], [.485, .492], [.335, .4], [.355, .5], [.41, .572], [.495, .602], [.58, .572], [.63, .5], [.66, .4]];
+  for (const [a, b] of [[0, 1], [2, 3], [4, 5], [5, 6], [7, 8], [8, 9], [6, 10], [10, 7], [10, 11], [12, 11], [11, 13], [14, 15], [15, 16], [16, 17], [17, 14], [18, 19], [19, 20], [20, 21], [21, 22], [22, 23], [23, 24], [0, 18], [3, 24], [12, 14], [13, 16], [17, 21], [4, 12], [9, 13]]) marks.add(rod(P(...pts[a]), P(...pts[b]), .0028));
+  for (const p of pts) { const d = new T.Mesh(new T.SphereGeometry(.012, 10, 8), marksMat); d.position.set(...P(...p)); d.renderOrder = 7; marks.add(d); }
+
+  // Second study: a card goes in, its fields come out.
+  const fields = scanFields(ctx.person.name, ctx.person.email);
+  const card = floating(ctx, { texture: scanCard(ctx.person.name, ctx.person.email), w: 3.6, h: 2.18, to3: [-10.05 + 8, 4.65, 3 - 4.4], anchor: [0, 2, 0], from: 21.45, to: 23.4, caption: 'Scanned card', dim: .8 });
+  const result = floating(ctx, { texture: fields.tex, w: 3.6, h: 2.18, to3: [-5.95 + 8, 4.65, 3 - 4.4], anchor: [0, 2, 0], from: 21.6, to: 23.4, caption: 'Contact details', dim: .95 });
+  for (const f of [card, result]) f.label.pos.add(new T.Vector3(-8, 0, 4.4));
+  const sweep = new T.Mesh(new T.BoxGeometry(3.75, .035, .03), new T.MeshBasicMaterial({ color: new T.Color(accent).multiplyScalar(1.6) }));
+  group.add(card.group, result.group, sweep);
   let ready = false, last = -1;
   ctx.image('profile/joshua-valle-headshot-email.jpg').then((img) => {
     const c = document.createElement('canvas'); c.width = c.height = N;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
-    const d = g.getImageData(0, 0, N, N).data, col = new T.Color();
+    const d = g.getImageData(0, 0, N, N).data, count = new Float32Array(128);
     for (let i = 0; i < N * N; i++) {
       const [r, gg, b] = [d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255];
       lum[i] = r * .3 + gg * .59 + b * .11;
-      px.setColorAt(i, col.setRGB(r, gg, b, T.SRGBColorSpace));
+      shades[i] = new T.Color().setRGB(r, gg, b, T.SRGBColorSpace); px.setColorAt(i, shades[i]);
+      const cell = Math.floor(Math.floor(i / N) / N * 8) * 16 + Math.floor((i % N) / N * 16); mean[cell] += lum[i]; count[cell]++;
     }
+    const lo = Math.min(...mean.map((v, i) => v / count[i])), hi = Math.max(...mean.map((v, i) => v / count[i]));
+    mean.forEach((v, i) => { mean[i] = clamp((v / count[i] - lo) / (hi - lo)); });
     px.instanceColor.needsUpdate = true; ready = true; last = -1; ctx.invalidate();
   }).catch(() => {});
 
   return {
     group,
     update(t) {
-      group.visible = t > 14.4;
-      group.position.y = (1 - outCubic(span(t, 14.4, 15.1))) * 9;
-      barrel.rotation.y = (1 - ease(t, 14.7, 16)) * -3.2;
-      glassMat.opacity = .42 * (1 - ease(t, 16.0, 16.7)); glass.visible = glassMat.opacity > .01;
-      const p = span(t, 16.0, 17.1);
-      px.visible = ready && p > 0 && t < 18.4;
-      if (!px.visible || p === last) return; last = p;
+      group.visible = t > 18.0 - .1;
+      group.position.y = (1 - outCubic(span(t, 17.9, 18.5))) * 9;
+      barrel.rotation.y = (1 - ease(t, 18.2, 19.5)) * -3.2;
+      glassMat.opacity = .42 * (1 - ease(t, 19.1, 19.8)); glass.visible = glassMat.opacity > .01;
+      const p = span(t, 19.2, 20.1);
+      px.visible = ready && p > 0 && t < 21.75;
+      // Marks the program draws on the photo: where the face is, then its landmarks.
+      const found = ease(t, 20.0, 20.4) * (1 - ease(t, 20.75, 20.95));
+      marks.visible = ready && found > 0; marksMat.opacity = found;
+      frame.scale.setScalar(lerp(1.35, 1, ease(t, 20.0, 20.4)));
+      card.update(t); result.update(t);
+      sweep.visible = t > 21.95 && t < 22.55; sweep.position.set(-10.05 + 8, lerp(5.85, 3.45, span(t, 21.95, 22.5)), 3.1 - 4.4);
+      fields.show(Math.floor(span(t, 22.0, 22.5) * 4.01));
+      const q = ease(t, 20.85, 21.35), state = p + q * 10;
+      if (!px.visible || state === last) return; last = state;
       const s = S / N;
       for (let i = 0; i < N * N; i++) {
         const x = i % N, y = Math.floor(i / N);
         const k = outCubic(clamp((p * 1.35 - Math.hypot(x - N / 2, y - N / 2) / N * 1.2) / .3));
-        const h = .01 + k * (.02 + lum[i] * .1);
+        // Then the picture is boiled down to a grid of 128 values.
+        const bx = Math.floor(x / N * 16), by = Math.floor(y / N * 8), v = mean[by * 16 + bx];
+        const h = lerp(.01 + k * (.02 + lum[i] * .07), .02 + v * .42, q);
         o.position.set((x - N / 2 + .5) * s, .84 + h / 2, (y - N / 2 + .5) * s); o.rotation.set(0, 0, 0);
-        o.scale.set(s * .93 * k, h, s * .93 * k); o.updateMatrix(); px.setMatrixAt(i, o.matrix);
+        const edge = Math.min(x / N * 16 - bx, 1 - (x + 1) / N * 16 + bx, (y / N * 8 - by) * 2, (1 - (y + 1) / N * 8 + by) * 2);
+        const keep = lerp(1, edge > .1 ? 1.08 : .001, q);
+        o.scale.set(s * .93 * k * keep, h, s * .93 * k * keep); o.updateMatrix(); px.setMatrixAt(i, o.matrix);
+        px.setColorAt(i, col.copy(shades[i]).lerp(tone.copy(LOW).lerp(HIGH, v ** 2.2), q));
       }
+      px.instanceColor.needsUpdate = true;
       px.instanceMatrix.needsUpdate = true;
     },
   };
@@ -273,9 +362,9 @@ export function lens(ctx) {
 // ---------------------------------------------------------------- small display: FiveM
 
 export function scripting(ctx) {
-  const d = display(ctx, { w: 5.1, h: 2.87, video: 'archive/fivem-demo', from: 17.4, to: 19.8, lean: .16, dim: .85, media: 'fivem' });
+  const d = display(ctx, { w: 5.1, h: 2.87, video: 'archive/fivem-demo', from: 22.9, to: 25.1, lean: .16, dim: .85, media: 'fivem' });
   at(d.group, .6, .02, 5.4);
-  return { group: d.group, update: (t) => d.update(t, outCubic(span(t, 17.5, 18.2)) * (1 - ease(t, 19.5, 20))) };
+  return { group: d.group, update: (t) => d.update(t, outCubic(span(t, 23.0, 23.7)) * (1 - ease(t, 24.8, 25.3))) };
 }
 
 // ---------------------------------------------------------------- memory: experience
@@ -296,8 +385,8 @@ export function memory(ctx) {
       if (now) { g.fillStyle = accent; g.fillRect(0, 0, 2048, 512); }
       g.fillStyle = now ? '#140500' : '#f0eee8'; g.textBaseline = 'top';
       g.font = `650 92px ${INTER}`; g.fillText(role.company, 56, 44);
-      g.font = `450 58px ${INTER}`; g.globalAlpha = .82; g.fillText(role.title, 58, 176);
-      g.textAlign = 'right'; g.fillText(role.dates, 1990, 66);
+      g.font = `450 58px ${INTER}`; g.globalAlpha = .82; g.fillText(`${role.title}, ${role.dates}`, 58, 176);
+      g.globalAlpha = 1; g.textAlign = 'right'; g.fillStyle = now ? '#140500' : accent; g.font = `600 74px ${INTER}`; g.fillText(role.added, 1990, 56);
     });
     const face = new T.Mesh(new T.PlaneGeometry(6.96, 1.74), new T.MeshStandardMaterial({ map: tex, roughness: .55 }));
     face.position.set(0, 1.1, .058); face.receiveShadow = true; stick.add(face);
@@ -310,10 +399,10 @@ export function memory(ctx) {
   return {
     group,
     update(t) {
-      group.visible = t > 19;
+      group.visible = t > 24.7;
       for (const { sock, stick, i } of sticks) {
-        const a = outCubic(span(t, 19 + i * .06, 19.6 + i * .06)); sock.position.y = (1 - a) * 5; sock.visible = a > 0;
-        const from = 19.9 + i * .38, b = outCubic(span(t, from, from + .5));
+        const a = outCubic(span(t, 24.7 + i * .06, 25.2 + i * .06)); sock.position.y = (1 - a) * 5; sock.visible = a > 0;
+        const from = 25.35 + i * .4, b = outCubic(span(t, from, from + .5));
         stick.visible = t > from; stick.position.y = .06 + (1 - b) * 4.5;
         stick.rotation.z = (1 - b) * .16;
       }
@@ -323,7 +412,7 @@ export function memory(ctx) {
 
 // ---------------------------------------------------------------- the finished machine
 
-export function laptop() {
+export function laptop(ctx) {
   const group = new T.Group();
   const w = 28.4, d = 20, top = 1.02;
   const tray = new T.Group(); group.add(tray);
@@ -337,35 +426,55 @@ export function laptop() {
   const rows = [14, 14, 13, 12, 7];
   const count = rows.reduce((a, b) => a + b);
   const keys = new T.InstancedMesh(new T.RoundedBoxGeometry(1, .16, 1.5, 2, .06), mat.plastic, count);
-  const o = new T.Object3D(); let n = 0;
+  const o = new T.Object3D(); let n = 0; const spots = [];
   rows.forEach((c, r) => {
     const wide = r === 4 ? [2.2, 1.7, 1.7, 10, 1.7, 1.7, 2.2] : Array.from({ length: c }, (_, i) => (i === 0 || i === c - 1 ? 1.7 + (14 - c) * .85 : 1.7));
     const total = wide.reduce((a, b) => a + b); let x = -total / 2; const f = 24.1 / total;
-    for (const k of wide) { o.position.set((x + k / 2) * f, .1, -7.2 + r * 1.8); o.scale.set(k * f - .2, 1, 1); o.updateMatrix(); keys.setMatrixAt(n++, o.matrix); x += k; }
+    for (const k of wide) { o.position.set((x + k / 2) * f, .1, -7.2 + r * 1.8); o.scale.set(k * f - .2, 1, 1); o.updateMatrix(); keys.setMatrixAt(n++, o.matrix); spots.push([(x + k / 2) * f, -7.2 + r * 1.8]); x += k; }
   });
   keys.castShadow = keys.receiveShadow = true; deck.add(keys);
+  // Key legends: one transparent sheet resting on the key tops.
+  const legends = [
+    ['esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'delete'],
+    ['tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
+    ['caps', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", 'return'],
+    ['shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'shift'],
+    ['fn', 'ctrl', 'alt', '', 'alt', 'ctrl', '<  >'],
+  ];
+  const sheet = paint(2048, 768, (g, W0, H0) => {
+    g.fillStyle = '#f1f0ec'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    spots.forEach(([x, z], i) => { const s = legends.flat()[i]; g.font = `500 ${s.length > 1 ? 27 : 42}px ${INTER}`; g.fillText(s, (x / 24.6 + .5) * W0, ((z + 3.6) / 9.225 + .5) * H0); });
+  });
+  const caps = new T.Mesh(new T.PlaneGeometry(24.6, 9.225), new T.MeshBasicMaterial({ map: sheet, transparent: true, depthWrite: false }));
+  caps.rotation.x = -Math.PI / 2; caps.position.set(0, .19, -3.6); deck.add(caps);
+  // Speaker holes either side, a camera, and the ports.
+  const holes = new T.InstancedMesh(new T.CylinderGeometry(.045, .045, .02, 8), mat.epoxy, 2 * 3 * 30);
+  let hn = 0; for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) for (let j = 0; j < 30; j++) { o.position.set(sx * (12.75 + i * .24), .006, -8 + j * .3); o.scale.set(1, 1, 1); o.rotation.set(0, 0, 0); o.updateMatrix(); holes.setMatrixAt(hn++, o.matrix); }
+  deck.add(holes);
   deck.add(at(box(9.6, .03, 6.4, Object.assign(mat.alu.clone(), { roughness: .3 }), .01), 0, .01, 5.6));
 
   const lid = new T.Group(); lid.position.set(0, .3, -d / 2 + .15); deck.add(lid);
   const shell = plate(w, d - .3, .22, 1.1, mat.alu, mat.alu, [], .05); shell.position.set(0, .22, (d - .3) / 2); lid.add(shell);
   const bezel = plate(w - .3, d - .6, .04, 1, mat.epoxy, mat.epoxy, [], 0); bezel.position.set(0, .01, (d - .3) / 2); lid.add(bezel);
-  const face = paint(1600, 1100, (g, W0, H0) => {
-    g.fillStyle = accent; g.fillRect(0, 0, W0, H0);
-    g.fillStyle = '#140500'; g.font = `650 210px ${INTER}`; g.textBaseline = 'alphabetic';
-    g.fillText('Joshua', 84, H0 - 290); g.fillText('Valle', 84, H0 - 100);
-  });
-  const glow = new T.MeshBasicMaterial({ map: face, color: 0x000000 });
+  const boot = bootScreen(ctx.roles);
+  const glow = new T.MeshBasicMaterial({ map: boot.tex, color: 0x000000 });
   const screen = new T.Mesh(new T.PlaneGeometry(27, 18.55), glow);
   screen.rotation.x = Math.PI / 2; screen.position.set(0, -.045, (d - .3) / 2); lid.add(screen);
+  lid.add(at(cyl(.09, .09, .02, mat.glass, 20), 0, -.02, d - .62));
+  for (const x of [-1, 1]) lid.add(at(cyl(.24, .24, 5, mat.darkAlu, 24).rotateZ(Math.PI / 2), x * 8, -.02, .02));
+  for (const z of [-7.6, -6.2]) for (const x of [-1, 1]) tray.add(at(box(.06, .34, .95, mat.epoxy, .02), x * (w / 2), .55, z));
+  tray.add(at(cyl(.2, .2, .06, mat.epoxy, 20).rotateZ(Math.PI / 2), w / 2, .55, -4.9));
 
   return {
     group,
     update(t) {
-      group.visible = t > 22.4;
-      tray.position.y = lerp(-26, 0, outCubic(span(t, 22.4, 23.4)));
-      deck.position.y = lerp(26, top, outCubic(span(t, 23.1, 24.1)));
-      lid.rotation.x = -ease(t, 24.0, 24.9) * 1.76;
-      glow.color.setScalar(ease(t, 24.5, 24.9) * 1.0);
+      group.visible = t > 28;
+      tray.position.y = lerp(-26, 0, outCubic(span(t, 28, 28.9)));
+      deck.position.y = lerp(26, top, outCubic(span(t, 28.7, 29.6)));
+      lid.rotation.x = -ease(t, 29.5, 30.3) * 1.76;
+      glow.color.setScalar(ease(t, 30.05, 30.3));
+      // Start-up lists what each memory module added, then hands over to the name.
+      boot.show(Math.floor(span(t, 30.2, 30.9) * (ctx.roles.length + .01)) + (t > 31.05 ? 2 : 0));
     },
   };
 }

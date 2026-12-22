@@ -12,11 +12,11 @@ const KEEP = [
   [-10.4, 2, -5.6, 6.8],
   [-2.8, 4.1, 4, 7],
   [3.3, -7.4, 11.9, -1.7],
-  [4.2, .2, 12.4, 6.2],
+  [3.5, 1.2, 12.4, 7.6],
 ];
 const inside = (x, z, m = 0) => KEEP.some(([a, b, c, d]) => x > a - m && x < c + m && z > b - m && z < d + m);
 
-export function buildBoard(lowPower) {
+export function buildBoard(lowPower, tools) {
   const group = new T.Group();
   const rand = rng(41);
 
@@ -47,17 +47,19 @@ export function buildBoard(lowPower) {
   const silk = new T.Mesh(T.mergeGeometries(lines), new T.MeshStandardMaterial({ color: 0xd8d6cf, roughness: .8 }));
   silk.receiveShadow = true; group.add(silk);
 
+  const chips = buildChips(tools);
   const parts = buildParts(rand, lowPower);
-  group.add(parts.group);
+  group.add(chips.group, parts.group);
 
   return {
     group,
     update(t, power, time) {
-      traces.uniforms.uReveal.value = outCubic(span(t, .5, 3)) * 1.02;
+      traces.uniforms.uReveal.value = outCubic(span(t, .4, 2.8)) * 1.02;
       traces.uniforms.uPower.value = power;
       traces.uniforms.uTime.value = time;
       traces.vias.visible = t > .5;
-      parts.update(span(t, 1.1, 3.6));
+      parts.update(span(t, 1.1, 3.2));
+      chips.update(t);
     },
   };
 }
@@ -74,7 +76,6 @@ function buildPads() {
   for (let r = 0; r < 5; r++) for (let i = 0; i < 44; i++) pad(4.35 + i * .148, -6.7 + r * 1.02, .07, .3);
   for (let i = 0; i < 18; i++) { pad(-1.9 + i * .3, 6.55, .14, .3); }
   for (let i = 0; i < 16; i++) { pad(-9.6 + i * .21, 2.35, .1, .28); pad(-9.6 + i * .21, 6.45, .1, .28); }
-  for (let i = 0; i < 8; i++) { pad(11.4, .55 + i * .24, .5, .13); }
   const m = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat.gold, boxes.length);
   const o = new T.Object3D();
   boxes.forEach(([x, z, w, d], i) => { o.position.set(x, .006, z); o.scale.set(w, .012, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
@@ -83,6 +84,18 @@ function buildPads() {
 }
 
 // ---------------------------------------------------------------- traces
+
+// Straight, 45 degrees, straight. Parallel copies never cross.
+export const route = (ax, az, bx, bz, lead) => {
+  const dx = bx - ax, dz = bz - az, sx = Math.sign(dx), sz = Math.sign(dz);
+  const m = Math.min(Math.abs(dx), Math.abs(dz));
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    const l = (Math.abs(dx) - m) * lead;
+    return [[ax, az], [ax + sx * l, az], [ax + sx * (l + m), bz], [bx, bz]];
+  }
+  const l = (Math.abs(dz) - m) * lead;
+  return [[ax, az], [ax, az + sz * l], [bx, az + sz * (l + m)], [bx, bz]];
+};
 
 function buildTraces(rand) {
   const paths = []; // { pts, w, start } where start is 0..1 reveal delay
@@ -96,17 +109,6 @@ function buildTraces(rand) {
     }
   };
 
-  // Straight, 45 degrees, straight. Parallel copies never cross.
-  const route = (ax, az, bx, bz, lead) => {
-    const dx = bx - ax, dz = bz - az, sx = Math.sign(dx), sz = Math.sign(dz);
-    const m = Math.min(Math.abs(dx), Math.abs(dz));
-    if (Math.abs(dx) >= Math.abs(dz)) {
-      const l = (Math.abs(dx) - m) * lead;
-      return [[ax, az], [ax + sx * l, az], [ax + sx * (l + m), bz], [bx, bz]];
-    }
-    const l = (Math.abs(dz) - m) * lead;
-    return [[ax, az], [ax, az + sz * l], [bx, az + sz * (l + m)], [bx, bz]];
-  };
   const bundle = (n, a, b, step, lead, w = .045) => {
     for (let i = 0; i < n; i++) {
       const k = i - (n - 1) / 2;
@@ -119,7 +121,7 @@ function buildTraces(rand) {
   bundle(8, [-3, 1.4], [-6, 4], [0, .17], .4);                  // processor to camera
   bundle(12, [.4, 2.6], [.8, 5], [.18, 0], .4);                 // processor to display
   bundle(16, [3, -1.9], [5, -3.4], [0, .16], .2);               // processor to memory
-  bundle(12, [3, 1.1], [11.2, 1.4], [0, .18], .12);             // processor to vehicle connector
+  bundle(12, [3, 1.1], [5.2, 4.3], [0, .15], .3);              // processor to the car
   // Automation: intake to hub, hub to each service.
   bundle(3, [-11, -2.6], [-9, -2.6], [0, .2], .5, .05);
   for (const z of [-5.6, -4.1, -2.6, -1.1, .4]) bundle(2, [-8.4, -2.6 + (z + 2.6) * .3], [-5.6, z], [0, .2], .3, .05);
@@ -128,7 +130,7 @@ function buildTraces(rand) {
   const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
   for (let n = 0; n < 900; n++) {
     let x = (rand() - .5) * (W - 1.4), z = (rand() - .5) * (D - 1.4);
-    if (inside(x, z, -.4) || taken.has(cell(x, z))) continue;
+    if (inside(x, z, -.4) || CHIP_AT.some(([a, b]) => Math.abs(x - a) < CW / 2 && Math.abs(z - b) < CD / 2) || taken.has(cell(x, z))) continue;
     let d = Math.floor(rand() * 4) * 2;
     const pts = [[x, z]]; let cx = x, cz = z, len = 0, run = 0;
     for (let s = 0; s < 90; s++) {
@@ -203,6 +205,32 @@ const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l];
 
 // ---------------------------------------------------------------- small parts
 
+// The tools the work is built with, each on its own chip.
+const CW = 2.15, CD = .86;
+const CHIP_AT = [[-2.35, -5.6], [0, -5.6], [2.2, -5.6], [-2.35, -4.55], [0, -4.55], [2.2, -4.55], [4.75, -.85], [7.1, -.85], [9.45, -.85], [4.75, .25], [7.1, .25], [9.45, .25], [-2.3, 3.45], [0, 3.45], [2.3, 3.45], [-4.65, 3.45]];
+
+function buildChips(names) {
+  const group = new T.Group();
+  const chips = names.slice(0, CHIP_AT.length).map(({ name, kind }, i) => {
+    const light = kind === 0, g = new T.Group();
+    g.add(at(box(CW, .26, CD, light ? mat.white : kind === 1 ? mat.plastic : mat.alu, .07), 0, .16, 0));
+    const label = print([[name, 1, 620]], { w: CW - .2, h: .42, size: 62, color: kind === 1 ? '#f3f1ec' : '#141514', align: 'center', res: 190 });
+    g.add(at(label, 0, .296, .04));
+    const [x, z] = CHIP_AT[i]; g.position.set(x, 0, z); group.add(g);
+    return { g, land: 1.7 + ((x + 5) / 15) * .9 + (i % 3) * .08, tilt: (i % 2 ? 1 : -1) * .5 };
+  });
+  return {
+    group,
+    update(t) {
+      group.visible = t > 1.6;
+      for (const c of chips) {
+        const e = outCubic(span(t, c.land, c.land + .55));
+        c.g.visible = t > c.land; c.g.position.y = (1 - e) * 7; c.g.rotation.set((1 - e) * c.tilt, 0, (1 - e) * -c.tilt);
+      }
+    },
+  };
+}
+
 function multi(list) {
   const g = T.mergeGeometries(list.map(([geo]) => (geo.index ? geo.toNonIndexed() : geo)), true);
   return [g, list.map(([, m]) => m)];
@@ -216,19 +244,19 @@ function buildParts(rand, lowPower) {
   for (let i = 0; i < 7; i++) for (const s of [-1, 1]) pins.push(slab(.05, .03, .16, -.36 + i * .12, .03, s * .44), slab(.05, .13, .03, -.36 + i * .12, .08, s * .38));
   const pinGeo = T.mergeGeometries(pins);
   const kinds = [
-    { n: 150, r: .17, make: multi([[slab(.13, .13, .16, 0, .07), mat.ceramic], [T.mergeGeometries([slab(.06, .14, .17, -.095, .07), slab(.06, .14, .17, .095, .07)]), mat.tin]]) },
-    { n: 110, r: .17, make: multi([[slab(.16, .07, .15, 0, .045), mat.epoxy], [T.mergeGeometries([slab(.05, .08, .155, -.1, .04), slab(.05, .08, .155, .1, .04)]), mat.tin]]) },
-    { n: 26, r: .62, make: multi([[rounded(.9, .17, .72, .13, .03), mat.epoxy], [pinGeo, mat.tin]]) },
-    { n: 20, r: .42, make: multi([[pole(.32, .62, .42), mat.alu], [T.mergeGeometries([rounded(.7, .1, .7, .06, .03), pole(.325, .06, .15).toNonIndexed()]), mat.plastic]]) },
-    { n: 16, r: .5, make: multi([[rounded(.78, .42, .78, .23, .08), mat.darkAlu], [slab(.86, .05, .3, 0, .03), mat.tin]]) },
+    { n: 90, r: .17, make: multi([[slab(.13, .13, .16, 0, .07), mat.ceramic], [T.mergeGeometries([slab(.06, .14, .17, -.095, .07), slab(.06, .14, .17, .095, .07)]), mat.tin]]) },
+    { n: 70, r: .17, make: multi([[slab(.16, .07, .15, 0, .045), mat.epoxy], [T.mergeGeometries([slab(.05, .08, .155, -.1, .04), slab(.05, .08, .155, .1, .04)]), mat.tin]]) },
+    { n: 5, r: .62, make: multi([[rounded(.9, .17, .72, .13, .03), mat.epoxy], [pinGeo, mat.tin]]) },
+    { n: 4, r: .42, make: multi([[pole(.32, .62, .42), mat.alu], [T.mergeGeometries([rounded(.7, .1, .7, .06, .03), pole(.325, .06, .15).toNonIndexed()]), mat.plastic]]) },
+    { n: 3, r: .5, make: multi([[rounded(.78, .42, .78, .23, .08), mat.darkAlu], [slab(.86, .05, .3, 0, .03), mat.tin]]) },
   ];
   // Big ones choose their spot first, small ones fill in around them.
   const placed = [];
   const spot = (r) => {
     for (let k = 0; k < 160; k++) {
       const x = (rand() - .5) * (W - 1.6), z = (rand() - .5) * (D - 1.4);
-      if (inside(x, z, r) || Math.hypot(Math.abs(x) - 11.75, Math.abs(z) - 7.75) < r + .6) continue;
-      if (x > -1.8 && x < 3.8 && z < -5.9) continue; // silkscreen name
+      if (inside(x, z, r) || CHIP_AT.some(([a, b]) => Math.abs(x - a) < CW / 2 + r && Math.abs(z - b) < CD / 2 + r) || Math.hypot(Math.abs(x) - 11.75, Math.abs(z) - 7.75) < r + .6) continue;
+      if (x > -4.2 && x < 1.6 && z < -6.4) continue; // silkscreen name
       if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + r)) continue;
       placed.push([x, z, r]); return [x, z];
     }

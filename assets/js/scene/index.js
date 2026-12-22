@@ -1,6 +1,6 @@
 // Renderer, lights, lens and the frame loop. Scroll position in, picture out.
 import * as T from '../../vendor/three.min.js';
-import { CAMERA, LIGHT, LENGTH } from './timeline.js';
+import { CAMERA, CHAPTERS, LIGHT, LENGTH } from './timeline.js';
 import { clamp, lerp, ease, span } from './util.js';
 import { buildBoard } from './board.js';
 import { processor, automation, telemetry, lens, scripting, memory, laptop } from './parts.js';
@@ -8,7 +8,7 @@ import { processor, automation, telemetry, lens, scripting, memory, laptop } fro
 const DAY = new T.Color('#d6d6d2'), NIGHT = new T.Color('#0f1113');
 const FOV = 30;
 
-export async function createScene({ canvas, labels, roles, mediaURL, onLight, onOpen }) {
+export async function createScene({ canvas, labels, roles, tools, person, freeArea, calm, mediaURL, onLight, onOpen }) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const lowPower = coarse || (navigator.hardwareConcurrency || 8) <= 4;
 
@@ -40,7 +40,7 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
   const tags = [], videos = [], clickable = [];
   const loadImage = (path) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = mediaURL(path); });
   const ctx = {
-    lowPower, roles, clickable,
+    lowPower, roles, person, clickable, dark: 0,
     invalidate: () => { dirty = true; },
     image: loadImage,
     label(text, from, to, align = 'right') {
@@ -66,10 +66,10 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
   };
 
   const rig = new T.Group(); scene.add(rig);
-  const board = buildBoard(lowPower);
+  const board = buildBoard(lowPower, tools);
   const parts = [processor, automation, telemetry, lens, scripting, memory].map((f) => f(ctx));
   rig.add(board.group, ...parts.map((p) => p.group));
-  const machine = laptop(); scene.add(machine.group);
+  const machine = laptop(ctx); scene.add(machine.group);
 
   // ---- picture: HDR buffer with depth, soft focus, bloom, tone map
   const size = new T.Vector2();
@@ -82,14 +82,25 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
   const output = new T.OutputPass(); output.renderToScreen = true;
   let dpr = Math.min(devicePixelRatio || 1, lowPower ? 1.5 : 1.75), focusOn = !coarse, bloomOn = true;
 
-  let vw = 1, vh = 1;
+  let vw = 1, vh = 1, path = () => [];
+  // Free screen area for each chapter, measured from the real text, as fractions.
+  function layout() {
+    const areas = Object.fromEntries(CHAPTERS.map((c) => [c.id, freeArea(c.id, vw, vh)]));
+    const all = freeArea(null, vw, vh);
+    // Name tags keep their size on a small screen, so the tools need room beside them.
+    path = curve(CAMERA.map(([t, p, g, w, h, id]) => {
+      const area = areas[id] || all, px = area[2] * vw, tag = vw < 600 ? 70 : 105;
+      const room = id === 'automation' ? w * tag / Math.max(80, px - tag) : 0;
+      return { t, v: [p[0] - g[0], p[1] - g[1], p[2] - g[2], g[0] + room / 2, g[1], g[2], w + room, h, ...area] };
+    }));
+  }
   function resize() {
     vw = canvas.clientWidth || innerWidth; vh = canvas.clientHeight || innerHeight;
     renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false);
     renderer.getDrawingBufferSize(size);
     main.setSize(size.x, size.y); soft.setSize(size.x, size.y); bloom.setSize(size.x / 2, size.y / 2);
     focusMat.uniforms.uPx.value.set(1 / size.x, 1 / size.y); focusMat.uniforms.uMax.value = 9 * size.y / 1000;
-    camera.aspect = vw / vh; dirty = true;
+    camera.aspect = vw / vh; layout(); dirty = true;
   }
 
   // ---- state for a point on the timeline
@@ -100,25 +111,26 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
   function pose(t, time) {
     now = t;
     light = track1(LIGHT, t);
-    const power = ease(t, 7.1, 7.8);
+    const power = ease(t, 10.5, 11.1); ctx.dark = 1 - light;
     board.update(t, power * (1 - light), time);
     parts.forEach((p) => p.update(t, time));
     machine.update(t);
     // Everything settles into the case before the keyboard deck closes over it.
-    rig.scale.y = lerp(1, .3, ease(t, 23.1, 23.8));
-    rig.visible = t < 24.3;
+    rig.scale.y = lerp(1, .3, ease(t, 28.5, 29.2));
+    rig.visible = t < 29.8;
 
+    // Aim, then back off until the subject fits the space the words leave free.
     const k = path(t);
-    const portrait = clamp((1.15 - camera.aspect) / .6);
-    const zoom = lerp(1, k[7], portrait) * (camera.aspect > 1.15 ? 1 + clamp(1.7 - camera.aspect) * .28 : 1.08);
-    tgt.set(k[3], k[4], k[5]); pos.set(k[0], k[1], k[2]).sub(tgt).multiplyScalar(zoom).add(tgt);
-    camera.position.copy(pos);
-    camera.lookAt(tgt);
-    const sway = 1 - span(t, 24.6, 25.2);
-    camera.translateX(pointer.sx * .35 * sway); camera.translateY(-pointer.sy * .22 * sway); camera.lookAt(tgt);
-    // Slide the picture sideways (or up, on tall screens) to leave room for the words.
-    const side = k[6];
-    camera.setViewOffset(vw, vh, -side * vw * .2 * (1 - portrait), Math.abs(side) * vh * .17 * portrait, vw, vh);
+    tgt.set(k[3], k[4], k[5]); pos.set(k[0], k[1], k[2]).normalize();
+    const [fx, fy, fw, fh] = [k[8], k[9], k[10], k[11]];
+    const tan = Math.tan(FOV * Math.PI / 360) * 2;
+    const back = Math.max(k[7] / (tan * fh), k[6] / (tan * camera.aspect * fw));
+    camera.near = Math.max(.08, back * .06); camera.far = back + 160; camera.updateProjectionMatrix();
+    focusMat.uniforms.uNear.value = camera.near; focusMat.uniforms.uFar.value = camera.far;
+    camera.position.copy(pos).multiplyScalar(back).add(tgt); camera.lookAt(tgt);
+    const sway = calm ? 0 : (1 - span(t, 30.2, 30.8)) * back * .014;
+    camera.translateX(pointer.sx * sway * 1.4); camera.translateY(-pointer.sy * sway); camera.lookAt(tgt);
+    camera.setViewOffset(vw, vh, (.5 - fx - fw / 2) * vw, (.5 - fy - fh / 2) * vh, vw, vh);
     camera.updateMatrixWorld();
 
     scene.background.copy(NIGHT).lerp(DAY, light);
@@ -127,8 +139,8 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
     lamp.intensity = lerp(120, 0, light); lamp.position.set(tgt.x - 3, 7.5, tgt.z + 2.5);
     floor.material.opacity = lerp(0, .24, light);
     bloom.strength = lerp(.42, 0, light);
-    focusMat.uniforms.uFocus.value = pos.distanceTo(tgt);
-    focusMat.uniforms.uAmount.value = lerp(1, .15, span(t, 22.3, 23));
+    focusMat.uniforms.uFocus.value = camera.position.distanceTo(tgt);
+    focusMat.uniforms.uAmount.value = lerp(1, .15, span(t, 27.9, 28.5));
     focusMat.uniforms.uShade.value = lerp(.35, .16, light);
 
     for (const g of tags) {
@@ -181,13 +193,13 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
     const raw = (ms - prev) / 1000; prev = ms;
     const dt = Math.min(raw, 1 / 20);
     if (cur === null) cur = goal;
-    const step = 1 - Math.exp(-dt * 6.5);
+    const step = calm ? 1 : 1 - Math.exp(-dt * 6.5);
     const before = cur; cur += (goal - cur) * step;
     if (Math.abs(goal - cur) < .0005) cur = goal;
     pointer.sx += (pointer.x - pointer.sx) * step * .5; pointer.sy += (pointer.y - pointer.sy) * step * .5;
     const swaying = Math.abs(pointer.x - pointer.sx) + Math.abs(pointer.y - pointer.sy) > .004;
     const moving = before !== cur;
-    if (!(dirty || moving || swaying || light < .999) || cur > 25.75 && !moving && !dirty) return;
+    if (!(dirty || moving || swaying || (light < .999 && !calm)) || cur > LENGTH - .3 && !moving && !dirty) return;
     dirty = false;
     pose(cur, ms / 1000); draw();
     api.onframe?.(cur);
@@ -218,9 +230,9 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
   const click = (e) => { const m = hit(e); if (m) onOpen?.(m); };
   addEventListener('pointermove', move, { passive: true });
   canvas.addEventListener('click', click);
-  let lastW = innerWidth;
-  const onResize = () => { if (coarse && innerWidth === lastW) return; lastW = innerWidth; resize(); };
-  addEventListener('resize', onResize);
+  // Follow the canvas itself, so rotating, resizing or switching device all refit.
+  let queued = 0;
+  new ResizeObserver(() => { clearTimeout(queued); queued = setTimeout(() => { if (canvas.clientWidth !== vw || canvas.clientHeight !== vh) resize(); }, 60); }).observe(canvas);
   const onVis = () => (document.hidden ? api.pause() : api.active && api.play());
   document.addEventListener('visibilitychange', onVis);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); api.onlost?.(); });
@@ -236,23 +248,24 @@ export async function createScene({ canvas, labels, roles, mediaURL, onLight, on
     stop() { api.active = false; api.pause(); },
     // Draw one exact frame. Used for the first paint and for tests.
     still(t, time = 1) { goal = cur = t; pose(t, time); draw(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
-    resize,
+    resize, refit() { layout(); dirty = true; },
   };
   return api;
 }
 
 // ---------------------------------------------------------------- interpolation
 
-const KEYS = CAMERA.map(([t, p, g, side, zoom]) => ({ t, v: [...p, ...g, side, zoom] }));
 // Smooth curve through every camera key, with gentle speed changes at each.
-function path(t) {
-  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
-  const a = KEYS[Math.max(0, i - 1)], b = KEYS[i], c = KEYS[i + 1], d = KEYS[Math.min(KEYS.length - 1, i + 2)];
-  const h = c.t - b.t, u = clamp((t - b.t) / h), u2 = u * u, u3 = u2 * u;
-  return b.v.map((_, n) => {
-    const m1 = slope(a, b, c, n) * h, m2 = slope(b, c, d, n) * h;
-    return (2 * u3 - 3 * u2 + 1) * b.v[n] + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * c.v[n] + (u3 - u2) * m2;
-  });
+function curve(keys) {
+  return (t) => {
+    let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++;
+    const a = keys[Math.max(0, i - 1)], b = keys[i], c = keys[i + 1], d = keys[Math.min(keys.length - 1, i + 2)];
+    const h = c.t - b.t, u = clamp((t - b.t) / h), u2 = u * u, u3 = u2 * u;
+    return b.v.map((_, n) => {
+      const m1 = slope(a, b, c, n) * h, m2 = slope(b, c, d, n) * h;
+      return (2 * u3 - 3 * u2 + 1) * b.v[n] + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * c.v[n] + (u3 - u2) * m2;
+    });
+  };
 }
 // Monotone slopes: the camera never overshoots a key.
 function slope(a, b, c, n) {

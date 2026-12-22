@@ -1,19 +1,10 @@
 name: "Joshua Valle"
-headline: "I turn messy operational problems into usable systems"
-# Phrase inside the headline that gets the animated accent treatment.
-headline_accent: "usable systems"
-subhead: >-
-  My work spans AI implementation, workflow automation, and full-stack
-  development, from mapping the problem and defining requirements through
-  testing, rollout, and support
-focus:
-  - "AI implementation"
-  - "Workflow automation"
-  - "Technical project delivery"
-  - "Full-stack systems"
-  - "Data and machine-learning workflows"
+headline: "I help teams put AI and automation to work, and I build the software behind it."
+about: >-
+  I work in AI implementation, automation and full-stack development. I start by
+  learning how a team actually works today, because that is usually where the real
+  problem shows up. Then I build the fix, get people using it, and support it
+  after launch.
 email: "joshuav@duck.com"
 github_url: "https://github.com/jvalle11"
 linkedin_url: "https://www.linkedin.com/in/josh-valle-l337/"
-resume_path: null
-resume_status: "Add only after a final, verified public resume PDF is placed in the site."

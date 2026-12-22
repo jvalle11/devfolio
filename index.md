@@ -1,3 +1,3 @@
 ---
-layout: systems-lab
+layout: site
 ---

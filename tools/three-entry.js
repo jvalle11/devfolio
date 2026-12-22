@@ -1,0 +1,12 @@
+// Rebuild assets/vendor/three.min.js after changing this list:
+//   npm i --no-save three@0.188.0 esbuild
+//   npx esbuild tools/three-entry.js --bundle --minify --format=esm --outfile=assets/vendor/three.min.js
+export { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, Vector2, Vector3, Matrix4, Color, Shape, Path, CatmullRomCurve3,
+ BoxGeometry, PlaneGeometry, CylinderGeometry, LatheGeometry, TubeGeometry, ExtrudeGeometry, RingGeometry, CircleGeometry, SphereGeometry, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute,
+ MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, ShadowMaterial, ShaderMaterial, CanvasTexture, VideoTexture, TextureLoader, DepthTexture, WebGLRenderTarget, PMREMGenerator,
+ DirectionalLight, PointLight, SpotLight, Raycaster, HalfFloatType, UnsignedIntType, SRGBColorSpace, NeutralToneMapping, NoToneMapping, PCFShadowMap, VSMShadowMap, PCFSoftShadowMap, DoubleSide, BackSide, LinearFilter, RepeatWrapping, MathUtils } from 'three';
+export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+export { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+export { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+export { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';

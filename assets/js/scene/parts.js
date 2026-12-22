@@ -276,8 +276,8 @@ export function telemetry(ctx) {
   const shot = (o) => floating(ctx, o);
   const shots = [
     shot({ image: 'carloop/vehicle-laptop.webp', w: 2.25, h: 3, to3: [4.95, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 14.8, to: 16.5, media: 'setup', caption: 'In the car' }),
-    shot({ image: 'carloop/obd-hardware.webp', w: 2.25, h: 3, to3: [7.8, 4.45, 3.0], anchor: [6.8, 1.66, 4.78], from: 15.0, to: 16.6, media: 'hardware', caption: 'OBD-II port' }),
-    shot({ image: 'carloop/console-results.webp', w: 2.25, h: 3, to3: [10.65, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 15.2, to: 16.7, media: 'console', caption: 'Raw readings', dim: .6 }),
+    shot({ image: 'carloop/obd-adapter.webp', w: 2.25, h: 3, to3: [7.8, 4.45, 3.0], anchor: [6.8, 1.66, 4.78], from: 15.0, to: 16.6, media: 'hardware', caption: 'Carloop' }),
+    shot({ image: 'carloop/console-readings.webp', w: 2.25, h: 3, to3: [10.65, 4.45, 3.0], anchor: [7.6, 1.65, 4.6], from: 15.2, to: 16.7, media: 'console', caption: 'Raw readings', dim: .7 }),
     shot({ image: 'carloop/dashboard.webp', w: 3.95, h: 2.14, to3: [5.7, 4.25, 3.0], anchor: [6.88, 1.1, 5.0], from: 16.6, to: 18.1, media: 'dashboard', caption: 'Charted in Grafana' }),
     shot({ video: 'carloop/telemetry-drive', w: 3.95, h: 2.22, to3: [9.95, 4.25, 3.0], anchor: [6.88, 1.1, 5.0], from: 16.75, to: 18.1, media: 'drive', caption: 'The recorded drive' }),
   ];
@@ -445,7 +445,7 @@ export function lens(ctx) {
       frame.scale.setScalar(lerp(1.35, 1, ease(t, 21.2, 21.6)));
       card.update(t); result.update(t);
       sweep.visible = t > 23.15 && t < 23.75; sweep.position.set(-10.05 + 8, lerp(5.85, 3.45, span(t, 23.15, 23.7)), 3.1 - 4.4);
-      fields.show(Math.floor(span(t, 23.2, 23.7) * 4.01));
+      fields.show(Math.floor(span(t, 23.2, 23.7) * 5.01));
     },
   };
 }

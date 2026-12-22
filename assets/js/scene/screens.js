@@ -15,7 +15,7 @@ const arrow = (g, x1, y1, x2, y2, c = INK, dash = []) => { g.strokeStyle = c; g.
 const windowed = (title, draw) => paint(1280, 800, (g, W, H) => {
   g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
   g.fillStyle = '#efeee9'; g.fillRect(0, 0, W, 84); g.fillStyle = RULE; g.fillRect(0, 84, W, 3);
-  text(g, title, 48, 44, 36, { w: 640 }); text(g, 'Support inbox assistant', W - 48, 44, 28, { c: DIM, a: 'right' });
+  text(g, title, 48, 44, 36, { w: 640 }); text(g, 'Sample project', W - 48, 44, 28, { c: DIM, a: 'right' });
   draw(g, W, H);
 });
 
@@ -84,18 +84,28 @@ export const tools = {
   chat: () => tile((g) => { card(g, 52, 76, 300, 124, 40, '#dddcd6', null); card(g, 160, 236, 300, 124, 40, INK, null); card(g, 52, 396, 180, 70, 34, '#dddcd6', null); }),
 };
 
-// The scanned card, and the fields read from it.
-export const scanCard = (name, email) => paint(1024, 620, (g) => {
-  g.fillStyle = PAPER; g.fillRect(0, 0, 1024, 620); g.fillStyle = ACC; g.fillRect(0, 0, 26, 620);
-  text(g, name, 90, 190, 84, { w: 640 }); text(g, 'Developer', 92, 276, 44, { c: '#555' });
-  text(g, email, 92, 446, 44); text(g, 'github.com/jvalle11', 92, 514, 44);
+// The scanned card, and the fields read from it. Every field is printed on the card.
+const TITLE = 'AI and Automation Developer', GITHUB = 'github.com/jvalle11', SITE = 'jvalle11.github.io/devfolio';
+export const scanCard = (name, email) => paint(1536, 930, (g, W, H) => {
+  // The scanner's glass, with the card laid on it slightly crooked.
+  const bed = g.createLinearGradient(0, 0, W, H); bed.addColorStop(0, '#8d9093'); bed.addColorStop(1, '#6f7275'); g.fillStyle = bed; g.fillRect(0, 0, W, H);
+  const w = 1330, h = 760; g.translate(W / 2, H / 2); g.rotate(-.022); g.translate(-w / 2, -h / 2);
+  g.save(); g.shadowColor = 'rgb(0 0 0 / .5)'; g.shadowBlur = 34; g.shadowOffsetX = 8; g.shadowOffsetY = 14; card(g, 0, 0, w, h, 10, '#fdfcf9', null); g.restore();
+  g.save(); g.beginPath(); round(g, 0, 0, w, h, 10); g.clip();
+  // Dark side panel with the initials, and the details beside it.
+  const x = 392; g.fillStyle = INK; g.fillRect(0, 0, x - 72, h); g.fillStyle = ACC; g.fillRect(x - 72, 0, 10, h);
+  g.font = `680 168px ${FONT}`; g.fillStyle = '#fdfcf9'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JV', (x - 72) / 2, h / 2 + 8);
+  text(g, name, x, 158, 112, { w: 660 }); text(g, TITLE, x + 4, 262, 50, { c: '#55575a', w: 480 });
+  g.fillStyle = RULE; g.fillRect(x + 4, 352, w - x - 84, 3);
+  [email, GITHUB, SITE].forEach((s, i) => { const y = 446 + i * 100; g.fillStyle = ACC; g.beginPath(); g.arc(x + 16, y, 9, 0, 7); g.fill(); text(g, s, x + 54, y, 54); });
+  g.restore();
 });
 export const scanFields = (name, email) => {
-  const rows = [['Name', name], ['Role', 'Developer'], ['Email', email], ['GitHub', 'jvalle11']];
+  const rows = [['Name', name], ['Title', TITLE], ['Email', email], ['GitHub', GITHUB], ['Website', SITE]];
   let shown = -1;
   const draw = (g) => {
-    g.fillStyle = '#141615'; g.fillRect(0, 0, 1024, 620); text(g, 'Text found', 60, 74, 40, { c: '#9a9d98' });
-    rows.forEach(([k, v], i) => { const y = 180 + i * 114; g.fillStyle = '#2b2e2c'; g.fillRect(60, y + 52, 904, 3); if (i >= shown) return; text(g, k, 60, y, 42, { c: '#9a9d98' }); text(g, v, 290, y, 50, { c: '#f3f1ec', w: 600 }); });
+    g.fillStyle = '#141615'; g.fillRect(0, 0, 1024, 620); text(g, 'Text found', 60, 66, 38, { c: '#9a9d98' });
+    rows.forEach(([k, v], i) => { const y = 162 + i * 96; g.fillStyle = '#2b2e2c'; g.fillRect(60, y + 46, 904, 3); if (i >= shown) return; text(g, k, 60, y, 38, { c: '#9a9d98' }); text(g, v, 250, y, 46, { c: '#f3f1ec', w: 600 }); });
   };
   const tex = paint(1024, 620, draw);
   return { tex, show(n) { if (n === shown) return; shown = n; draw(tex.image.getContext('2d')); tex.needsUpdate = true; } };

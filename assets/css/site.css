@@ -224,6 +224,7 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
   [data-view=scene] section:not(#contact,#intro) h2{font-size:1.35rem}
   [data-view=scene] section:not(#intro) h2+p{font-size:.9rem;line-height:1.4;margin-top:.5rem}
   [data-view=scene] .links{display:none}
+  [data-view=scene] section#telemetry:not(#contact,#intro) h2{font-size:1.15rem}
   .stages{margin-top:.6rem;padding-top:.6rem}.stages li span{font-size:.88rem}
   [data-view=scene] .credit{font-size:.62rem}
   [data-view=scene] .roles{margin-top:.6rem}[data-view=scene] .roles li{padding:3px 0;font-size:.84rem}
@@ -261,7 +262,7 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
   [data-view=scene] section:not(#contact,#intro),[data-view=scene] :is(#automation,#vision){top:calc(50% + 6px);font-size:.78rem;line-height:1.4}
   [data-view=scene] section:not(#contact,#intro) h2{font-size:1.2rem}
   [data-view=scene] section:not(#contact) h2+p{font-size:.82rem;line-height:1.4;margin-top:.35rem}
-  [data-view=scene] .links{margin-top:.4rem;gap:2px 14px;font-size:.78rem}
+  [data-view=scene] .links{margin-top:.4rem;gap:2px 12px;font-size:.72rem}
   .stages,[data-view=scene] .jobs{margin-top:.4rem;padding-top:.4rem}.stages li span{font-size:.78rem;line-height:1.4}
   [data-view=scene] .jobs li{font-size:.78rem}
   [data-view=scene] .credit{font-size:.6rem;line-height:1.35;margin-top:.35rem}

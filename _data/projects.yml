@@ -4,39 +4,40 @@
 # - The vision studies have no published demo or accuracy figures.
 featured:
   - id: "delivery"
-    title: "AI projects, from idea to everyday use"
+    title: "Leading AI rollouts at AJAIA"
     summary: >-
-      At AJAIA, I was the technical project manager between clients, product and
-      engineering. Here is how I run a project, using a support inbox assistant
-      as the example.
+      I was the Technical Project Manager between clients, product and engineering.
+      I turned client workflows, feedback and support issues into requirements, test
+      plans and launch schedules, and stayed involved after release.
     scene_steps: &stages
-      - ["Discovery", "I talk to the people doing the work and find out where it slows them down."]
-      - ["Requirements", "We agree on what it has to do, who owns what, and how we'll know it works."]
-      - ["Development", "It gets built in small pieces, and a person always makes the final call."]
-      - ["Testing", "I test it end to end, including what happens when something breaks."]
-      - ["Rollout", "A small group goes first, with training and someone to ask when they get stuck."]
-      - ["Maintenance", "I watch how people really use it, fix what comes up, and plan the next round."]
+      - ["Discovery", "I mapped the current workflow with the people who ran it and marked where time and information were getting lost."]
+      - ["Requirements", "I kept scope, owners, dependencies and open questions in one tracker, with an acceptance check for each requirement."]
+      - ["Development", "I worked with product and engineering to set priorities, clear blockers and settle scope questions while features were being built."]
+      - ["Testing", "I checked each release against the agreed criteria and sent problems back to engineering before launch."]
+      - ["Rollout", "I coordinated pilots, account access and onboarding, and wrote the guides people used to get started."]
+      - ["Maintenance", "I followed usage and support issues after launch and turned what came up into the next set of fixes."]
     steps: *stages
+    credit: "The screens show a sample project, not client work."
 
   - id: "automation"
     title: "Automation for small businesses"
     summary: >-
-      I co-founded Business Solutions Agency and lead its development. Say a
-      customer fills in a form on your website. Your CRM, calendar, email, invoices
-      and support desk all update on their own, and nobody has to retype a thing.
+      I co-founded Business Solutions Agency and lead its development. I connect a
+      company's website to the tools behind it, so a single form submission can update
+      the CRM, book the calendar, send the email, raise the invoice and open a support
+      ticket.
     facts:
-      - ["My role", "Co-founder and lead developer. I work directly with owners from the first call through launch and support."]
+      - ["My role", "Co-founder and lead developer, from the first call with the owner through build, launch, training and support."]
       - ["Built with", "WordPress, GoHighLevel, PHP, JavaScript, Python, AWS, Cloudways, APIs and webhooks."]
 
   - id: "telemetry"
     title: "Reading a Lexus over CAN bus"
     summary: >-
-      For our 2023 capstone at Arcadia, a teammate and I plugged into a 2016 Lexus,
-      pulled data straight from the car, and put it on a dashboard you can open in
-      a browser.
+      For my 2023 capstone at Arcadia, I plugged into a 2016 Lexus, read its engine
+      data and charted it on a browser dashboard.
     scene_steps:
-      - ["Collect", "I wrote C++ firmware for a Carloop adapter that asks the car for RPM, speed and engine load."]
-      - ["Display", "The readings go through Particle Cloud into InfluxDB, and I charted them in Grafana."]
+      - ["Collect", "I wrote the C++ firmware for a Carloop adapter. It asks the car for RPM, speed, engine load and throttle, then decodes each reply."]
+      - ["Display", "Readings go over Wi-Fi to Particle Cloud, into InfluxDB on a cloud server, and onto the Grafana dashboard I recorded on a night drive."]
     credit: >-
       Car model based on “2014 Lexus IS F-Sport (XE30)” by supercarmodels on Sketchfab,
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC Attribution</a>, modified.
@@ -48,23 +49,23 @@ featured:
   - id: "vision"
     title: "Computer vision studies"
     summary: >-
-      I built two Python projects to learn how software reads an image, and what to
-      do when the image is messy.
-    scene_note: "I used my own photo here to show the steps."
+      Two Python projects. One measures how closely two faces match, and the other
+      turns a scanned business card into contact details you can copy.
     scene_steps:
-      - ["Start with a photo", "This is me. To software, though, a photo is only a grid of colored dots."]
-      - ["Find the face", "First it has to find a face, in a photo or on a webcam."]
-      - ["Turn it into numbers", "FaceNet turns the face into a list of numbers, so I can measure how alike two photos are."]
-      - ["Read a card", "My second project cleans up a scanned card with OpenCV, then pulls the contact details with Tesseract."]
+      - ["Load the image", "OpenCV reads a file or a webcam frame into an array of pixel values. This one is my own headshot."]
+      - ["Find the face", "Detection runs before any matching, so a frame with nobody in it gets caught here instead of producing a bad score."]
+      - ["Turn it into numbers", "FaceNet reduces the face to a list of numbers. I compare two lists with cosine similarity to rank how alike the photos are."]
+      - ["Read a card", "OpenCV cleans up the scan, Tesseract reads the text, and the script sorts out the name, email and links."]
     facts:
       - ["Face similarity", "I rank FaceNet embeddings against a small image set by cosine similarity, and handle photos where no face is found."]
-      - ["Card reader", "I clean up the scan with OpenCV, then use Tesseract to pull out the contact details."]
+      - ["Card reader", "OpenCV corrects the scan before Tesseract reads it, which matters most on noisy or uneven images."]
 
   - id: "scripting"
     title: "FiveM server scripting"
     summary: >-
-      I wrote Lua scripts to customize spawning and server resources on a custom
-      game server, going back and forth between the code and the live game.
+      This Lua client script replaces the server's default spawn. Players load in at
+      coordinates I set, with a chosen character model and a welcome message in chat.
+      After each change I refreshed the resource and joined the server to test it.
 
 # Everything that can be opened full size. Order is the order in the viewer.
 media:
@@ -79,15 +80,15 @@ media:
     project: "telemetry"
     caption: "Laptop and cabling in the car"
   - id: "hardware"
-    image: "carloop/obd-hardware.webp"
-    size: [1200, 1600]
+    image: "carloop/obd-adapter.webp"
+    size: [900, 1200]
     project: "telemetry"
-    caption: "Carloop plugged into the OBD-II port"
+    caption: "Carloop adapter, cabled to the OBD-II port"
   - id: "console"
-    image: "carloop/console-results.webp"
+    image: "carloop/console-readings.webp"
     size: [1200, 1600]
     project: "telemetry"
-    caption: "Console output from the car"
+    caption: "Readings from the car, cropped and cleaned up from a photo of the screen"
   - id: "schematic"
     image: "carloop/schematic.webp"
     size: [1594, 874]

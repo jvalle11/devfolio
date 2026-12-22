@@ -21,14 +21,10 @@ export const CHAPTERS = [
 ];
 CHAPTERS.find((c) => c.id === 'automation').side = 'right';
 
-// Places the scroll settles. `hold` ones also catch a scroll that is passing through.
+// Places the scroll settles.
 export const STOPS = [
-  { t: 0 }, { t: 3.3, hold: true },
-  { t: 5.35, hold: true }, { t: 6.2 }, { t: 7.05, hold: true }, { t: 7.9 }, { t: 8.75 }, { t: 9.6, hold: true },
-  { t: 12.8, hold: true }, { t: 15.7, hold: true }, { t: 17.3, hold: true },
-  { t: 20.1, hold: true }, { t: 21.7, hold: true }, { t: 22.55, hold: true }, { t: 23.8, hold: true },
-  { t: 25.3, hold: true }, ...jobs((t) => ({ t, hold: true })), { t: 36, hold: true }, { t: LENGTH },
-];
+  0, 3.3, 5.35, 6.2, 7.05, 7.9, 8.75, 9.6, 12.8, 15.7, 17.3, 20.1, 21.7, 22.55, 23.8, 25.3, ...jobs((t) => t), 36, LENGTH,
+].map((t) => ({ t }));
 
 // Camera: t, a point to look from, the point to look at, and the width and height that
 // must fit in the part of the screen the words leave free. The distance is worked out

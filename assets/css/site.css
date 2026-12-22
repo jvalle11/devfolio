@@ -84,8 +84,22 @@ h3{font-weight:600;font-size:1.25rem}
 #scrim[data-side=right]{transform:scaleX(-1)}
 #scrim[data-side=none]{display:none}
 
+/* Previous and next */
+.turn{position:fixed;z-index:6;right:var(--gut);bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px}
+.turn button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:none;color:var(--ink);transition:background .2s,color .2s,opacity .2s}
+.turn button:active{background:var(--ink);color:var(--day)}
+@media (hover:hover){.turn button:hover:not(:disabled){background:var(--ink);color:var(--day)}}
+[data-lights=off] .turn button:active{color:var(--night)}
+.turn button:disabled{opacity:.3}
+.turn svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.touch,[data-touch] .wheel{display:none}[data-touch] .touch{display:inline}
+
+/* On touch screens a swipe turns the section, so the page itself stays put */
+[data-view=scene][data-touch],[data-view=scene][data-touch] body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
+[data-view=scene][data-touch] #contact{touch-action:pan-y}
+
 /* Chapter ticks */
-.steps{position:fixed;z-index:5;left:var(--gut);right:var(--gut);bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:6px}
+.steps{position:fixed;z-index:5;left:var(--gut);right:calc(var(--gut) + 108px);bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:6px}
 .steps a{flex:1;height:28px;display:grid;align-items:center;position:relative;text-decoration:none}
 .steps a::before,.steps i{content:"";grid-area:1/1;height:2px;background:var(--line);display:block}
 .steps i{background:var(--ink);transform:scaleX(0);transform-origin:left}
@@ -155,7 +169,9 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
 /* ---------- Small and tall screens ---------- */
 @media (max-width:820px) and (min-height:481px),(max-aspect-ratio:1/1){
   [data-view=scene] section,[data-view=scene] :is(#automation,#vision){left:var(--gut);right:var(--gut);width:auto;max-width:620px;top:auto;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px));transform:none}
-  [data-view=scene] #intro{bottom:84px}
+  [data-view=scene] #intro{bottom:84px;width:auto}
+  [data-view=scene] #intro .lead{max-width:22em}
+  [data-view=scene] .foot{display:none}
   [data-view=scene] .facts dd{font-size:.88rem}
   [data-view=scene] .roles li{padding:6px 0;font-size:.88rem}
   [data-view=scene] section h2+p{font-size:1rem;margin-top:.7rem}
@@ -190,7 +206,7 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
   [data-view=scene] section:not(#contact,#intro) h2{font-size:1.6rem}
 }
 @media (max-height:600px) and (max-width:820px) and (max-aspect-ratio:1/1){
-  [data-view=scene] section:not(#contact,#intro){font-size:.9rem;bottom:52px}
+  [data-view=scene] section:not(#contact,#intro){font-size:.9rem;bottom:62px}
   [data-view=scene] section:not(#contact,#intro) h2{font-size:1.35rem}
   [data-view=scene] section:not(#intro) h2+p{font-size:.9rem;line-height:1.4;margin-top:.5rem}
   [data-view=scene] .links{margin-top:.6rem}[data-view=scene] .links a,[data-view=scene] #experience em{display:none}
@@ -210,7 +226,7 @@ input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 1.5px 0 var(--
   .stages{display:grid;margin-top:.6rem;padding-top:.6rem}
   .stages li{grid-area:1/1;border:0;padding:0;opacity:0}
   .bar{padding-block:8px}
-  .steps a{height:16px}
+  .steps a{height:16px}.steps{bottom:14px}.turn{bottom:6px}.turn button{width:36px;height:36px}
   #labels span{font-size:.72rem;padding:4px 6px}
   [data-view=scene] #contact{padding:60px var(--gut) 40px;grid-template-columns:1fr minmax(0,54vw);gap:8px 6vw}
   [data-view=scene] #contact h2{font-size:2.1rem}

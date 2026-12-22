@@ -27,6 +27,13 @@ export function createScroll({ enabled, calm, onMove }) {
     scrollTo({ top: yOf(t), behavior: 'smooth' });
   }
 
+  // One stop on or back. Repeated presses count from where the last one was heading.
+  function step(way) {
+    const t = travel ? travel.t : held ?? place();
+    const next = way > 0 ? STOPS.find((s) => s.t > t + .05) : [...STOPS].reverse().find((s) => s.t < t - .05);
+    if (next) go(next.t);
+  }
+
   function onScroll() {
     if (!enabled()) return;
     const now = performance.now(); let t = place();
@@ -81,9 +88,7 @@ export function createScroll({ enabled, calm, onMove }) {
     if (!fwd && !back && end === null) return;
     e.preventDefault();
     if (end !== null) { go(end); return; }
-    const t = travel ? travel.t : place();
-    const next = fwd ? STOPS.find((s) => s.t > t + .05) : [...STOPS].reverse().find((s) => s.t < t - .05);
-    if (next) go(next.t);
+    step(fwd ? 1 : -1);
   }
 
   addEventListener('scroll', onScroll, { passive: true });
@@ -95,5 +100,5 @@ export function createScroll({ enabled, calm, onMove }) {
   let w = innerWidth;
   addEventListener('resize', () => { if (!enabled() || innerWidth === w) return; w = innerWidth; const t = last; requestAnimationFrame(() => go(t, true)); });
 
-  return { go, place, reset() { held = null; travel = null; last = place(); } };
+  return { go, step, place, reset() { held = null; travel = null; last = place(); } };
 }

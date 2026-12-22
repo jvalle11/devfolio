@@ -153,9 +153,9 @@ form.addEventListener('submit', async (e) => {
   try {
     const r = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error(r.status);
-    form.reset(); status.textContent = 'Sent. Thank you.';
+    form.reset(); status.textContent = 'Thanks, that came through. I’ll get back to you.';
   } catch (err) {
-    status.textContent = 'That did not send. Please email me instead.';
+    status.textContent = 'That didn’t go through. Please email me directly instead.';
   }
   button.disabled = false;
 });

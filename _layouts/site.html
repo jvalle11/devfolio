@@ -70,7 +70,7 @@
 
     <section id="experience">
       <h2>Experience</h2>
-      <p data-scene-only>Each module is a job, labelled with the skill it added.</p>
+      <p data-scene-only>Each stick is a job, and the label is what it added to how I work.</p>
       <ol class="roles">
         {% for r in site.data.experience %}
         <li{% if r.added %} data-role="{{ r.added }}" data-now="{{ r.current | default: false }}"{% else %} data-page-only{% endif %}>
@@ -92,7 +92,8 @@
 
     <section id="contact">
       <div>
-        <h2>Get in touch</h2>
+        <h2>Let’s talk</h2>
+        <p>Working on something I could help with? Send me a note and I’ll get back to you.</p>
         <ul class="ways">
           <li><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></li>
           <li><a href="{{ profile.github_url }}" target="_blank" rel="noreferrer">GitHub</a></li>

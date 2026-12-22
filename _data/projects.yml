@@ -4,37 +4,38 @@
 # - The vision studies have no published demo or accuracy figures.
 featured:
   - id: "delivery"
-    title: "AI projects, from discovery to upkeep"
+    title: "AI projects, from idea to everyday use"
     summary: >-
-      At AJAIA I was the technical project manager for AI implementation. Here is
-      how I take a project through, using a support inbox assistant as the example.
+      At AJAIA, I was the technical project manager between clients, product and
+      engineering. Here is how I run a project, using a support inbox assistant
+      as the example.
     scene_steps: &stages
-      - ["Discovery", "Map how the work is done today and where it slows down."]
-      - ["Requirements", "Write down what has to work and how we will check it."]
-      - ["Development", "Build it in small pieces, with a person kept in the loop."]
-      - ["Testing", "Try the full path, including the ways it can fail."]
-      - ["Rollout", "Start with a pilot group, with guides, training and support."]
-      - ["Maintenance", "Watch real use, fix what comes up, and plan what is next."]
+      - ["Discovery", "I talk to the people doing the work and find out where it slows them down."]
+      - ["Requirements", "We agree on what it has to do, who owns what, and how we'll know it works."]
+      - ["Development", "It gets built in small pieces, and a person always makes the final call."]
+      - ["Testing", "I test it end to end, including what happens when something breaks."]
+      - ["Rollout", "A small group goes first, with training and someone to ask when they get stuck."]
+      - ["Maintenance", "I watch how people really use it, fix what comes up, and plan the next round."]
     steps: *stages
 
   - id: "automation"
     title: "Automation for small businesses"
     summary: >-
-      I co-founded Business Solutions Agency and lead its development. Someone
-      fills in a form on a client's website, and the CRM, calendar, email, invoice
-      and support desk are updated without anyone retyping it.
+      I co-founded Business Solutions Agency and lead its development. Say a
+      customer fills in a form on your website. Your CRM, calendar, email, invoices
+      and support desk all update on their own, and nobody has to retype a thing.
     facts:
-      - ["My role", "Co-founder and lead developer, from first call to launch and upkeep."]
+      - ["My role", "Co-founder and lead developer. I work directly with owners from the first call through launch and support."]
       - ["Built with", "WordPress, GoHighLevel, PHP, JavaScript, Python, AWS, Cloudways, APIs and webhooks."]
 
   - id: "telemetry"
     title: "Reading a Lexus over CAN bus"
     summary: >-
-      My 2023 capstone at Arcadia turned a car's own signals into a dashboard you
-      can open in a browser.
+      For my 2023 capstone at Arcadia, I plugged into a 2016 Lexus, pulled data
+      straight from the car, and put it on a dashboard you can open in a browser.
     scene_steps:
-      - ["Collect", "C++ firmware on a Carloop asks the car for RPM, speed and engine load."]
-      - ["Display", "Particle Cloud and InfluxDB carry and store the readings. Grafana charts them."]
+      - ["Collect", "I wrote C++ firmware for a Carloop adapter that asks the car for RPM, speed and engine load."]
+      - ["Display", "The readings go through Particle Cloud into InfluxDB, and I charted them in Grafana."]
     link: ["Arcadia capstone record", "https://scholarworks.arcadia.edu/showcase/2023/comp_sci_math/5/"]
     facts:
       - ["Path", "2016 Lexus, OBD-II, Carloop, Particle Cloud, InfluxDB, Grafana."]
@@ -43,21 +44,22 @@ featured:
   - id: "vision"
     title: "Computer vision studies"
     summary: >-
-      Two Python projects that turn pictures into something software can use.
-    scene_note: "That is my photo, going through the same steps."
+      I built two Python projects to learn how software reads an image, and what to
+      do when the image is messy.
+    scene_note: "I used my own photo here to show the steps."
     scene_steps:
-      - ["Find the face", "Locate the face in a photo or webcam frame."]
-      - ["Turn it into numbers", "FaceNet describes the face as a list of numbers, so two photos can be compared."]
-      - ["Read a card", "A second project uses OpenCV and Tesseract to pull contact details off a scanned card."]
+      - ["Find the face", "First it has to find a face, in a photo or on a webcam."]
+      - ["Turn it into numbers", "FaceNet turns the face into a list of numbers, so I can measure how alike two photos are."]
+      - ["Read a card", "My second project cleans up a scanned card with OpenCV, then pulls the contact details with Tesseract."]
     facts:
-      - ["Face similarity", "FaceNet embeddings, ranked against a small image set by cosine similarity."]
-      - ["Card reader", "OpenCV cleans up the scan and Tesseract extracts the contact details."]
+      - ["Face similarity", "I rank FaceNet embeddings against a small image set by cosine similarity, and handle photos where no face is found."]
+      - ["Card reader", "I clean up the scan with OpenCV, then use Tesseract to pull out the contact details."]
 
   - id: "scripting"
     title: "FiveM server scripting"
     summary: >-
-      Lua scripts for a custom game server, covering spawn behavior and server
-      resources, tested in-game.
+      I wrote Lua scripts to customize spawning and server resources on a custom
+      game server, going back and forth between the code and the live game.
 
 # Everything that can be opened full size. Order is the order in the viewer.
 media:

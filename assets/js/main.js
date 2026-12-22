@@ -33,8 +33,8 @@ const viewer = $('#viewer');
 // ---------------------------------------------------------------- 3D view
 
 const live = () => root.dataset.view === 'scene' && scene && !viewer.open;
-const wheel = createScroll({ enabled: () => live() && !touch.matches, calm, onMove: (t) => scene.setGoal(t) });
-const swipe = createSwipe({ enabled: () => live() && touch.matches, calm, onMove: (t) => scene.setGoal(t, true) });
+const wheel = createScroll({ enabled: () => live() && !touch.matches, calm, onMove: (t) => scene?.setGoal(t, true) });
+const swipe = createSwipe({ enabled: () => live() && touch.matches, calm, onMove: (t) => scene?.setGoal(t, true) });
 const nav = () => (touch.matches ? swipe : wheel);
 root.toggleAttribute('data-touch', touch.matches);
 // Switching input, such as opening a phone preview in developer tools, keeps your place.

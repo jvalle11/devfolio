@@ -68,7 +68,7 @@
     {% for p in projects %}
     <section id="{{ p.id }}" class="project">
       <h2>{{ p.title }}</h2>
-      <p>{{ p.summary }}{% if p.scene_note %} <span class="in-scene">{{ p.scene_note }}</span>{% endif %}</p>
+      <p>{{ p.summary }}</p>
       {% if p.link %}<p class="links"><button type="button" class="text" data-open="setup" data-scene-only>Photos and drive video</button><a href="{{ p.link[1] }}" target="_blank" rel="noreferrer">{{ p.link[0] }}</a></p>{% endif %}
       {% if p.scene_steps %}<ol class="stages" data-steps data-scene-only>{% for s in p.scene_steps %}<li{% if forloop.first %} data-current{% endif %}><strong>{{ s[0] }}</strong><span>{{ s[1] }}</span></li>{% endfor %}</ol>{% endif %}
       {% if p.steps %}<dl class="facts" data-page-only>{% for s in p.steps %}<div><dt>{{ s[0] }}</dt><dd>{{ s[1] }}</dd></div>{% endfor %}</dl>{% endif %}
@@ -80,7 +80,7 @@
 
     <section id="experience">
       <h2>Experience</h2>
-      <p data-scene-only>Each stick is a job, in order, and the label is what it added to how I work.</p>
+      <p data-scene-only>My main roles, oldest first. The label on each stick is the skill it added.</p>
       <ol class="roles jobs" data-steps="reverse">
         {% for r in site.data.experience %}
         <li{% if r.added %} data-role="{{ r.added }}" data-now="{{ r.current | default: false }}"{% else %} data-page-only{% endif %}>
@@ -103,7 +103,7 @@
     <section id="contact">
       <div>
         <h2>Let’s talk</h2>
-        <p>Working on something I could help with? Send me a note and I’ll get back to you.</p>
+        <p>Have a project or a role in mind? Send me a message and I’ll get back to you.</p>
         <ul class="ways">
           <li><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></li>
           <li><a href="{{ profile.github_url }}" target="_blank" rel="noreferrer">GitHub</a></li>

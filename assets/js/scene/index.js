@@ -253,11 +253,20 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     still(t, time = 1) { goal = cur = t; pose(t, time); draw(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
     resize, refit() { layout(); dirty = true; },
   };
-  // Draw the opening frame and look at it, so a browser that fails silently is caught here.
+  // Draw the opening frame now, so a GPU that cannot do it is caught here. Never judge by
+  // reading pixels back: privacy browsers such as Brave answer that with blanks.
+  let broken = '';
+  renderer.debug.onShaderError = (gl, program) => { broken ||= `shader: ${gl.getProgramInfoLog(program)}`; };
   pose(0, 1); draw();
-  const gl = renderer.getContext(), px = new Uint8Array(4);
-  gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  if (gl.isContextLost() || px[0] < 90) { renderer.dispose(); throw new Error(`first frame came out as ${[...px]}${gl.isContextLost() ? ', context lost' : ''}`); }
+  const gl = renderer.getContext();
+  if (!lite) {
+    renderer.setRenderTarget(main);
+    const state = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    if (state !== gl.FRAMEBUFFER_COMPLETE) broken ||= `picture buffer ${state}`;
+    renderer.setRenderTarget(null);
+  }
+  if (gl.isContextLost()) broken = 'context lost';
+  if (broken) { renderer.dispose(); throw new Error(broken); }
   return api;
 }
 

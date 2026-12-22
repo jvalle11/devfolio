@@ -13,6 +13,13 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stacked = matchMedia('(max-width: 820px) and (min-height: 481px), (max-aspect-ratio: 1/1)');
 const names = { intro: 'Start', about: 'About', delivery: 'AI delivery', automation: 'Automation', telemetry: 'Telemetry', vision: 'Computer vision', scripting: 'FiveM', experience: 'Experience', contact: 'Contact' };
 let scene = null, building = null;
+// Ways to show the journey, best first: full 3D, lighter 3D, pre-drawn frames.
+const MODES = ['full', 'lite', 'film'];
+const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
+// A mode still marked as starting means it took the whole tab down last time.
+let mode = store.get('jv-starting') ? Number(store.get('jv-starting')) + 1 : Number(store.get('jv-mode') || 0);
+const reasons = [];
+addEventListener('pagehide', () => store.set('jv-starting', null));
 const viewer = $('#viewer');
 
 // ---------------------------------------------------------------- 3D view
@@ -46,7 +53,7 @@ function showChapters(t) {
 
 // The part of the screen a chapter's words leave free, as [x, y, width, height] fractions.
 function freeArea(id, w, h) {
-  const top = 66 / h, base = 1 - top - 40 / h;
+  const top = (stacked.matches ? 82 : 66) / h, base = 1 - top - 40 / h;
   const el = id && document.getElementById(id);
   if (!el) return [.03, top, .94, base];
   const box = el.getBoundingClientRect();
@@ -56,21 +63,39 @@ function freeArea(id, w, h) {
   return box.left < w / 2 ? [(box.right + gap) / w, top, (w - box.right - gap * 2) / w, base] : [gap / w, top, (box.left - gap * 2) / w, base];
 }
 
+async function build(kind) {
+  // A canvas that failed once cannot be trusted with a second context.
+  const old = $('#stage'), canvas = old.cloneNode(false); canvas.removeAttribute('style'); old.replaceWith(canvas);
+  $('#labels').replaceChildren();
+  const common = { canvas, calm, mediaURL, onLight(l) { const v = l > .5 ? 'on' : 'off'; if (root.dataset.lights !== v) root.dataset.lights = v; } };
+  if (kind === 'film') {
+    if (!stacked.matches) throw new Error('frames are drawn for upright phones only');
+    return (await import('./film.js')).createFilm(common);
+  }
+  // A blocked web font must not stop the scene.
+  const font = Promise.race([document.fonts?.load('600 40px "Host Grotesk"'), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {});
+  const [{ createScene }] = await Promise.all([import('./scene/index.js'), font]);
+  const roles = $$('[data-role]').reverse().map((li) => ({
+    company: $('[data-company]', li).textContent, title: $('[data-title]', li).textContent, dates: $('[data-dates]', li).textContent, added: li.dataset.role, now: li.dataset.now,
+  }));
+  return createScene({ ...common, labels: $('#labels'), roles, freeArea, lite: kind === 'lite', tools: JSON.parse($('#tool-data').textContent), person: JSON.parse($('#person-data').textContent), onOpen: openMedia });
+}
+
 async function startScene() {
-  if (building) return building;
-  building = (async () => {
-    const [{ createScene }] = await Promise.all([import('./scene/index.js'), document.fonts?.load('600 40px "Host Grotesk"')]);
-    const roles = $$('[data-role]').reverse().map((li) => ({
-      company: $('[data-company]', li).textContent, title: $('[data-title]', li).textContent, dates: $('[data-dates]', li).textContent, added: li.dataset.role, now: li.dataset.now,
-    }));
-    scene = await createScene({
-      canvas: $('#stage'), labels: $('#labels'), roles, calm, freeArea, mediaURL,
-      tools: JSON.parse($('#tool-data').textContent), person: JSON.parse($('#person-data').textContent), onOpen: openMedia,
-      onLight(l) { const v = l > .5 ? 'on' : 'off'; if (root.dataset.lights !== v) root.dataset.lights = v; },
-    });
-    scene.onframe = showChapters;
-    scene.onlost = () => setView('page', false);
-    return scene;
+  building ||= (async () => {
+    for (; mode < MODES.length; mode++) {
+      try {
+        store.set('jv-starting', mode);
+        const made = await build(MODES[mode]);
+        setTimeout(() => store.set('jv-starting', null), 5000);
+        store.set('jv-mode', mode); root.dataset.mode = MODES[mode];
+        made.onframe = showChapters;
+        made.onlost = () => { reasons.push(`${MODES[mode]}: context lost`); made.stop(); scene = building = null; mode++; if (root.dataset.view === 'scene') setView('scene', false); };
+        return (scene = made);
+      } catch (e) { reasons.push(`${MODES[mode]}: ${e?.message || e}`); console.warn('3D view:', reasons[reasons.length - 1]); }
+    }
+    store.set('jv-starting', null);
+    throw new Error('no 3D view available');
   })();
   return building;
 }
@@ -78,7 +103,7 @@ async function startScene() {
 async function setView(view, save = true) {
   const here = root.dataset.view === 'scene' ? root.dataset.at : currentPageSection();
   root.dataset.view = view;
-  if (save) { try { sessionStorage.setItem('jv-view', view); } catch (e) { /* private mode */ } }
+  if (save) store.set('jv-view', view);
   if (view === 'page') {
     scene?.stop();
     root.dataset.lights = 'on'; delete root.dataset.at;
@@ -87,7 +112,7 @@ async function setView(view, save = true) {
     return;
   }
   showChapters(0);
-  try { await startScene(); } catch (e) { console.warn('3D view unavailable, showing the page instead.', e); building = null; setView('page', false); return; }
+  try { await startScene(); } catch (e) { root.dataset.mode = 'none'; setView('page', false); return; }
   if (root.dataset.view !== 'scene') return;
   if (here) goTo(here, true);
   scroll.reset(); scene.refit(); scene.jump(scroll.place()); scene.play();
@@ -168,3 +193,8 @@ if (root.dataset.view === 'scene') {
   setView('scene', false).then(() => { const id = location.hash.slice(1); if (id && scene) { goTo(id, true); scene.jump(scroll.place()); } });
 }
 window.__scene = () => scene;
+// Add ?check to the address to see which mode a device ended up in, and why.
+if (new URLSearchParams(location.search).has('check')) setInterval(() => {
+  const box = $('#check') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'check' }));
+  box.textContent = [`view ${root.dataset.view}, mode ${root.dataset.mode || 'starting'}`, ...reasons, navigator.userAgent].join('\n');
+}, 500);

@@ -23,4 +23,6 @@ Then open http://127.0.0.1:4100. The preview config stops the contact form from 
 
 The camera keys say what must fit in the picture, not how far away to stand. The distance comes from the space the words leave free, so a new screen size needs no new camera path.
 
-The same HTML drives two views. 3D is always the default; people who ask their device for reduced motion get it without the drifting and easing. "Page view" is a plain page with every detail, and takes over when a browser has no WebGL.
+The same HTML drives two views. 3D is always the default; people who ask their device for reduced motion get it without the drifting and easing. "Page view" is a plain page with every detail, for anyone who prefers it.
+
+If the full scene cannot start, or the browser drops it, the site tries a lighter version, then pre-drawn frames on upright phones (`assets/media/film`), then the page. Open the site with `?check` on the end of the address to see which one a device got, and why. After changing the scene, redraw the frames with `node tools/film.js http://127.0.0.1:4100/`.

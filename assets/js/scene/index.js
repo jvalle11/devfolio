@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { CAMERA, CHAPTERS, LIGHT, LENGTH } from './timeline.js';
 import { clamp, lerp, ease, span, track1 } from './util.js';
+import { mat } from './kit.js';
 import { buildBoard } from './board.js';
 import { processor, automation, telemetry, lens, scripting, memory, laptop } from './parts.js';
 
@@ -18,6 +19,9 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = lite ? T.NeutralToneMapping : T.NoToneMapping;
   renderer.info.autoReset = false;
+
+  // Lacquer and thin-film shine are the costliest part of each pixel.
+  if (lite) for (const m of Object.values(mat)) { if (m.clearcoat) m.clearcoat = 0; if (m.iridescence) m.iridescence = 0; }
 
   const scene = new T.Scene();
   scene.background = new T.Color().copy(DAY);
@@ -74,7 +78,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
 
   // ---- picture: HDR buffer with depth, soft focus, bloom, tone map
   const size = new T.Vector2();
-  let dpr = Math.min(devicePixelRatio || 1, lite ? 1.75 : lowPower ? 1.5 : 1.75), focusOn = !coarse && !lite, bloomOn = !lite;
+  let dpr = Math.min(devicePixelRatio || 1, lowPower ? 1.5 : 1.75), focusOn = !coarse && !lite, bloomOn = !lite;
   // Only soft focus reads depth. Phones skip it, so they never allocate the texture.
   const main = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4, ...(focusOn && { depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) }) });
   const soft = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });

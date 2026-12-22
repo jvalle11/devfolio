@@ -18,7 +18,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned so the browser used for the 3D check always installs.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Check out repository
@@ -47,7 +48,7 @@ jobs:
       # If 3D does not start in any of them, nothing is launched.
       - name: Check the 3D view
         run: |
-          npm install --no-save --no-package-lock --silent playwright@1.56.1
+          npm install --no-save --no-package-lock --silent playwright@1.63.0
           npx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/web" && cp -r _site "$RUNNER_TEMP/web$BASE"
           (cd "$RUNNER_TEMP/web" && python3 -m http.server 4100 >/dev/null 2>&1 &)

@@ -23,6 +23,15 @@
       try { saved = sessionStorage.getItem('jv-view'); } catch (e) {}
       document.documentElement.dataset.view = saved || 'scene';
     })();
+    // Right after a launch a browser can hold some old files and some new ones, which will
+    // not load together. Fetch them all again, once, and start over. Failing that, show the page.
+    window.__refresh = (error) => {
+      const give = () => { if (!window.__booted) document.documentElement.dataset.view = 'page'; throw error; };
+      try { if (sessionStorage.getItem('jv-refreshed')) return give(); sessionStorage.setItem('jv-refreshed', '1'); sessionStorage.removeItem('jv-starting'); } catch (e) { return give(); }
+{% assign js = site.static_files | where_exp: "f", "f.extname == '.js'" | map: "path" %}{% assign css = site.static_files | where_exp: "f", "f.extname == '.css'" | map: "path" %}      const files = {{ js | concat: css | jsonify }};
+      return Promise.all(files.map((f) => fetch('{{ site.baseurl }}' + f, { cache: 'reload' }).catch(() => {}))).then(() => { location.reload(); return new Promise(() => {}); });
+    };
+    addEventListener('error', (e) => { if (!window.__booted && (e.target === window || e.target.tagName === 'SCRIPT')) window.__refresh(new Error('page script did not load')); }, true);
   </script>
 </head>
 <body>
@@ -45,7 +54,7 @@
     <section id="intro">
       <h1>{{ profile.name }}</h1>
       <p class="lead">{{ profile.headline }}</p>
-      <p class="cue" data-scene-only>Scroll to build</p>
+      <p class="cue" data-scene-only><span class="wheel">Scroll to build</span><span class="touch">Swipe up to build</span></p>
     </section>
 
     <section id="about">
@@ -116,6 +125,10 @@
   </main>
 
   <nav class="steps" aria-label="Chapters" data-scene-only></nav>
+  <div class="turn" data-scene-only>
+    <button type="button" data-back aria-label="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button type="button" data-on aria-label="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
 
   <dialog id="viewer" aria-label="Project media">
     <div class="frame"></div>

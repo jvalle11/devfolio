@@ -1,7 +1,9 @@
 // Page behaviour: which view is on, scroll position, the media viewer and the form.
 import { CHAPTERS, LENGTH } from './scene/timeline.js';
 import { createScroll } from './scroll.js';
+import { createSwipe } from './swipe.js';
 
+window.__booted = true;
 const root = document.documentElement;
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -17,42 +19,68 @@ let scene = null, building = null;
 const MODES = ['full', 'lite', 'film'];
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 // A mode still marked as starting means it took the whole tab down last time.
-let mode = store.get('jv-starting') ? Number(store.get('jv-starting')) + 1 : Number(store.get('jv-mode') || 0);
+const touch = matchMedia('(pointer: coarse)');
+// Phones start with the lighter scene: smooth matters more there than glow.
+const first = () => (touch.matches ? 1 : 0);
+let mode = store.get('jv-starting') ? Number(store.get('jv-starting')) + 1 : Number(store.get('jv-mode') || first());
 const reasons = [];
+let lost = 0; // phones may drop the scene in the background, so the first loss just starts it again
 addEventListener('pagehide', () => store.set('jv-starting', null));
 const viewer = $('#viewer');
 
 // ---------------------------------------------------------------- 3D view
 
-const scroll = createScroll({ enabled: () => root.dataset.view === 'scene' && scene && !viewer.open, calm, onMove: (t) => scene.setGoal(t) });
+const live = () => root.dataset.view === 'scene' && scene && !viewer.open;
+const wheel = createScroll({ enabled: () => live() && !touch.matches, calm, onMove: (t) => scene.setGoal(t) });
+const swipe = createSwipe({ enabled: () => live() && touch.matches, calm, onMove: (t) => scene.setGoal(t, true) });
+const nav = () => (touch.matches ? swipe : wheel);
+root.toggleAttribute('data-touch', touch.matches);
+// Switching input, such as opening a phone preview in developer tools, keeps your place.
+touch.addEventListener?.('change', () => {
+  const t = at; root.toggleAttribute('data-touch', touch.matches);
+  if (live()) requestAnimationFrame(() => { nav().go(t, true); nav().reset(); });
+});
+let at = 0;
 const ramp = (x) => Math.min(1, Math.max(0, x));
 
 $('.steps').innerHTML = sections.map((s) => `<a href="#${s.id}"><i></i><span>${names[s.id]}</span></a>`).join('');
 const scrim = $('#scrim');
 const bars = $$('.steps i');
+// Measuring the words is slow, so do it once per chapter and again after a resize.
+let scrimFor = '';
+function fitScrim(s) {
+  if (scrimFor === s.id) return; scrimFor = s.id;
+  const r = s.el.getBoundingClientRect();
+  scrim.style.setProperty('--h', `${r.height}px`); scrim.style.setProperty('--w', `${s.side === 'right' ? innerWidth - r.left : r.right}px`);
+}
 
+const turn = { back: $('[data-back]'), on: $('[data-on]') };
 function showChapters(t) {
-  let at = '', shown = false;
+  at = t; turn.back.disabled = t < .1; turn.on.disabled = t > LENGTH - .1;
+  let id = '', shown = false;
   sections.forEach((s, i) => {
     const o = ramp((t - s.from) / .35) * ramp((s.to - t) / .35);
     if (o !== s.on) {
       s.on = o; s.el.style.opacity = o; s.el.style.visibility = o ? 'visible' : 'hidden'; s.el.inert = o < .5;
     }
-    if (o > .5) at = s.id;
+    if (o > .5) id = s.id;
     if (o && s.steps) {
       const step = s.steps.filter((x) => t >= x).length - 1;
       if (step !== s.step) { s.step = step; s.items.forEach((li, n) => li.toggleAttribute('data-current', n === step)); }
     }
-    if (o > 0) { scrim.style.opacity = o; scrim.dataset.side = s.id === 'intro' || s.id === 'contact' ? 'none' : s.side || 'left'; const r = s.el.getBoundingClientRect(); scrim.style.setProperty('--h', `${r.height}px`); scrim.style.setProperty('--w', `${s.side === 'right' ? innerWidth - r.left : r.right}px`); shown = true; }
+    if (o > 0) { scrim.style.opacity = o; scrim.dataset.side = s.id === 'intro' || s.id === 'contact' ? 'none' : s.side || 'left'; fitScrim(s); shown = true; }
     const a = i ? sections[i].from - .5 : 0, b = sections[i + 1] ? sections[i + 1].from - .5 : LENGTH;
     bars[i].style.transform = `scaleX(${ramp((t - a) / (b - a))})`;
   });
   if (!shown) scrim.style.opacity = 0;
-  root.dataset.at = at;
+  if (root.dataset.at !== id) root.dataset.at = id;
 }
+turn.back.addEventListener('click', () => nav().step(-1));
+turn.on.addEventListener('click', () => nav().step(1));
 
 // The part of the screen a chapter's words leave free, as [x, y, width, height] fractions.
 function freeArea(id, w, h) {
+  scrimFor = '';
   const top = (stacked.matches ? 82 : 66) / h, base = 1 - top - 40 / h;
   const el = id && document.getElementById(id);
   if (!el) return [.03, top, .94, base];
@@ -61,17 +89,6 @@ function freeArea(id, w, h) {
   if (id === 'intro') return [.36, top, .61, Math.max(.45, base * .74)];
   const gap = w * .025;
   return box.left < w / 2 ? [(box.right + gap) / w, top, (w - box.right - gap * 2) / w, base] : [gap / w, top, (box.left - gap * 2) / w, base];
-}
-
-// Right after a launch a browser can hold some old files and some new ones, which will not
-// load together. Fetch them all again, once, and start over.
-async function refreshFiles(error) {
-  if (store.get('jv-refreshed')) throw error;
-  store.set('jv-refreshed', '1');
-  const files = ['main.js', 'scroll.js', 'film.js', ...['index', 'timeline', 'util', 'kit', 'board', 'parts', 'screens'].map((f) => `scene/${f}.js`), '../vendor/three.min.js', '../css/site.css'];
-  await Promise.all(files.map((f) => fetch(new URL(f, import.meta.url), { cache: 'reload' })));
-  store.set('jv-starting', null); location.reload();
-  return new Promise(() => {});
 }
 
 async function build(kind) {
@@ -85,7 +102,7 @@ async function build(kind) {
   }
   // A blocked web font must not stop the scene.
   const font = Promise.race([document.fonts?.load('600 40px "Host Grotesk"'), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {});
-  const [{ createScene }] = await Promise.all([import('./scene/index.js').catch(refreshFiles), font]);
+  const [{ createScene }] = await Promise.all([import('./scene/index.js').catch(window.__refresh), font]);
   const roles = $$('[data-role]').reverse().map((li) => ({
     company: $('[data-company]', li).textContent, title: $('[data-title]', li).textContent, dates: $('[data-dates]', li).textContent, added: li.dataset.role, now: li.dataset.now,
   }));
@@ -101,7 +118,7 @@ async function startScene() {
         setTimeout(() => store.set('jv-starting', null), 5000);
         store.set('jv-mode', mode); store.set('jv-refreshed', null); root.dataset.mode = MODES[mode];
         made.onframe = showChapters;
-        made.onlost = () => { reasons.push(`${MODES[mode]}: context lost`); made.stop(); scene = building = null; mode++; if (root.dataset.view === 'scene') setView('scene', false); };
+        made.onlost = () => { reasons.push(`${MODES[mode]}: context lost`); made.stop(); scene = building = null; if (lost++) mode++; if (root.dataset.view === 'scene') setView('scene', false); };
         return (scene = made);
       } catch (e) { reasons.push(`${MODES[mode]}: ${e?.message || e}`); console.warn('3D view:', reasons[reasons.length - 1]); }
     }
@@ -126,7 +143,7 @@ async function setView(view, save = true) {
   try { await startScene(); } catch (e) { building = null; root.dataset.mode = 'none'; setView('page', false); return; }
   if (root.dataset.view !== 'scene') return;
   if (here) goTo(here, true);
-  scroll.reset(); scene.refit(); scene.jump(scroll.place()); scene.play();
+  nav().reset(); scene.refit(); scene.jump(nav().place()); scene.play();
   document.body.classList.add('ready');
 }
 
@@ -136,7 +153,7 @@ function currentPageSection() {
 
 function goTo(id, instant) {
   const s = sections.find((c) => c.id === id); if (!s) return;
-  scroll.go(s.at, instant);
+  nav().go(s.at, instant);
 }
 
 document.addEventListener('click', (e) => {
@@ -149,8 +166,14 @@ document.addEventListener('click', (e) => {
 $('[data-view-toggle]').addEventListener('click', () => {
   if (root.dataset.view === 'scene') { setView('page'); return; }
   // Asking for 3D again always gets a full fresh attempt.
-  if (!scene) { mode = 0; store.set('jv-refreshed', null); }
-  setView('scene');
+  if (!scene) { mode = first(); store.set('jv-refreshed', null); }
+  setView('scene').then(() => {
+    if (root.dataset.mode !== 'none') return;
+    const label = $('.in-page'), was = label.innerHTML;
+    if (label.dataset.said) return;
+    label.dataset.said = '1'; label.textContent = '3D isn’t available here';
+    setTimeout(() => { label.innerHTML = was; delete label.dataset.said; }, 3000);
+  });
 });
 
 // ---------------------------------------------------------------- media viewer
@@ -172,15 +195,15 @@ function openMedia(id) {
   $$('[data-prev],[data-next]', viewer).forEach((b) => { b.hidden = set.length < 2; });
   if (!viewer.open) viewer.showModal();
 }
-const turn = (d) => {
+const flip = (d) => {
   const set = media.filter((x) => x.project === media[open].project);
   openMedia(set[(set.indexOf(media[open]) + d + set.length) % set.length].id);
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) openMedia(b.dataset.open); });
-$('[data-prev]', viewer).addEventListener('click', () => turn(-1));
-$('[data-next]', viewer).addEventListener('click', () => turn(1));
+$('[data-prev]', viewer).addEventListener('click', () => flip(-1));
+$('[data-next]', viewer).addEventListener('click', () => flip(1));
 $('[data-close]', viewer).addEventListener('click', () => viewer.close());
-viewer.addEventListener('keydown', (e) => { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowLeft') turn(-1); if (e.key === 'ArrowRight') turn(1); });
+viewer.addEventListener('keydown', (e) => { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowLeft') flip(-1); if (e.key === 'ArrowRight') flip(1); });
 viewer.addEventListener('close', () => $('.frame', viewer).replaceChildren());
 
 // ---------------------------------------------------------------- contact form
@@ -206,7 +229,7 @@ form.addEventListener('submit', async (e) => {
 if (root.dataset.view === 'scene') {
   history.scrollRestoration = 'manual';
   showChapters(0);
-  setView('scene', false).then(() => { const id = location.hash.slice(1); if (id && scene) { goTo(id, true); scene.jump(scroll.place()); } });
+  setView('scene', false).then(() => { const id = location.hash.slice(1); if (id && scene) { goTo(id, true); nav().reset(); scene.jump(nav().place()); } });
 }
 window.__scene = () => scene;
 // Add ?check to the address to see which mode a device ended up in, and why.

@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { CAMERA, CHAPTERS, LIGHT, LENGTH } from './timeline.js';
 import { clamp, lerp, ease, span, track1 } from './util.js';
+import { mat } from './kit.js';
 import { buildBoard } from './board.js';
 import { processor, automation, telemetry, lens, scripting, memory, laptop } from './parts.js';
 
@@ -18,6 +19,9 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = lite ? T.NeutralToneMapping : T.NoToneMapping;
   renderer.info.autoReset = false;
+
+  // Lacquer and thin-film shine are the costliest part of each pixel.
+  if (lite) for (const m of Object.values(mat)) { if (m.clearcoat) m.clearcoat = 0; if (m.iridescence) m.iridescence = 0; }
 
   const scene = new T.Scene();
   scene.background = new T.Color().copy(DAY);
@@ -172,9 +176,11 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     owner.mesh.material.map = vt; e.poster.dispose(); e.done = true;
   }
 
+  let shadowTick = 0, moving = false;
+  if (lite) renderer.shadowMap.autoUpdate = false;
   function draw() {
     renderer.info.reset();
-    if (lite) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    if (lite) { renderer.shadowMap.needsUpdate = shadowTick++ % 2 === 0 || !moving; renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     const post = focusOn || bloomOn;
     renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
     let buf = main;
@@ -189,30 +195,35 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
   }
 
   // ---- loop
-  let goal = 0, cur = null, prev = 0, slow = 0, frames = 0;
+  let goal = 0, cur = null, prev = 0, slow = 0, frames = 0, tight = false, eased = null, capped = false, idle = 0;
   function frame(ms) {
     if (!running) return;
     requestAnimationFrame(frame);
     const raw = (ms - prev) / 1000; prev = ms;
     const dt = Math.min(raw, 1 / 20);
     if (cur === null) cur = goal;
-    const step = calm ? 1 : 1 - Math.exp(-dt * 6.5);
+    const step = calm ? 1 : 1 - Math.exp(-dt * (tight ? 22 : 6.5));
     const before = cur; cur += (goal - cur) * step;
     if (Math.abs(goal - cur) < .0005) cur = goal;
     pointer.sx += (pointer.x - pointer.sx) * step * .5; pointer.sy += (pointer.y - pointer.sy) * step * .5;
     const swaying = Math.abs(pointer.x - pointer.sx) + Math.abs(pointer.y - pointer.sy) > .004;
-    const moving = before !== cur;
+    moving = before !== cur;
     if (!(dirty || moving || swaying || (light < .999 && !calm)) || cur > LENGTH - .3 && !moving && !dirty) return;
+    // Ambient motion alone does not need every frame of a phone's battery.
+    if (coarse && !moving && !dirty && idle++ % 2) return;
     dirty = false;
     pose(cur, ms / 1000); draw();
     api.onframe?.(cur);
     // Step quality down if the device cannot keep up; never step scenery down.
-    if (raw < .25) { slow += raw; frames++; }
+    if (raw < .25 && moving && !capped) { slow += raw; frames++; }
     if (frames === 45) {
       const avg = slow / frames; slow = frames = 0;
       if (avg > .026) {
+        // Fewer pixels made no difference, so the device is holding the rate itself
+        // (low power mode does): give the sharpness back and leave it.
+        if (eased && avg > eased.avg * .9) { capped = true; dpr = eased.dpr; resize(); return; }
         if (focusOn) focusOn = false;
-        else if (dpr > .8) { dpr = Math.max(.75, dpr * .8); resize(); }
+        else if (dpr > 1) { eased = { avg, dpr }; dpr = Math.max(1, dpr * .8); resize(); }
         else bloomOn = false;
       }
     }
@@ -244,7 +255,8 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
 
   const api = {
     active: false,
-    setGoal(t) { goal = clamp(t, 0, LENGTH); },
+    // `exact`: the caller is already easing, so follow it closely.
+    setGoal(t, exact = false) { goal = clamp(t, 0, LENGTH); tight = exact; },
     jump(t) { goal = cur = clamp(t, 0, LENGTH); dirty = true; },
     play() { api.active = true; if (running || document.hidden) return; running = true; prev = performance.now(); resize(); requestAnimationFrame(frame); },
     pause() { running = false; videos.forEach((e) => e.v.pause()); },

@@ -25,4 +25,8 @@ The camera keys say what must fit in the picture, not how far away to stand. The
 
 The same HTML drives two views. 3D is always the default; people who ask their device for reduced motion get it without the drifting and easing. "Page view" is a plain page with every detail, for anyone who prefers it.
 
-If the full scene cannot start, or the browser drops it, the site tries a lighter version, then pre-drawn frames on upright phones (`assets/media/film`), then the page. Open the site with `?check` on the end of the address to see which one a device got, and why. After changing the scene, redraw the frames with `node tools/film.js http://127.0.0.1:4100/`.
+If the full scene cannot start, or the browser drops it, the site tries a lighter version, then pre-drawn frames on upright phones (`assets/media/film`), then the page. Open the site with `?check` on the end of the address to see which one a device got, and why. On touch screens one swipe moves one section (`assets/js/swipe.js`), and phones start with the lighter scene.
+
+Before every launch, `tools/check.js` opens the built site as a desktop, a phone, a privacy browser and others, and stops the launch if 3D does not start. Run it yourself with `node tools/check.js http://127.0.0.1:4100/` (needs Playwright).
+
+After changing the scene, redraw the frames with `node tools/film.js http://127.0.0.1:4100/`.

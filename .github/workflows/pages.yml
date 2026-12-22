@@ -18,7 +18,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned so the browser used for the 3D check always installs.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Check out repository
@@ -42,6 +43,19 @@ jobs:
       - name: Verify generated site
         shell: bash
         run: test -s _site/index.html
+
+      # Opens the finished site as a desktop, a phone, a privacy browser and more.
+      # If 3D does not start in any of them, nothing is launched.
+      - name: Check the 3D view
+        run: |
+          npm install --no-save --no-package-lock --silent playwright@1.63.0
+          npx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/web" && cp -r _site "$RUNNER_TEMP/web$BASE"
+          (cd "$RUNNER_TEMP/web" && python3 -m http.server 4100 >/dev/null 2>&1 &)
+          sleep 2
+          node tools/check.js "http://127.0.0.1:4100$BASE/"
+        env:
+          BASE: ${{ steps.pages.outputs.base_path }}
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5

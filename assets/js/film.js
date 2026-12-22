@@ -16,7 +16,7 @@ export async function createFilm({ canvas, calm, mediaURL, onLight }) {
     im.onerror = () => ok(false);
     im.src = mediaURL(`film/${String(i).padStart(3, '0')}.jpg`);
   });
-  let dirty = true, running = false, goal = 0, cur = 0, prev = 0, vw = 0, vh = 0;
+  let dirty = true, running = false, goal = 0, cur = 0, prev = 0, tight = false, vw = 0, vh = 0;
   if (!await load(0)) throw new Error('film frames missing');
 
   // Sparse frames first, so the whole journey works early and then fills in.
@@ -33,11 +33,20 @@ export async function createFilm({ canvas, calm, mediaURL, onLight }) {
 
   function resize() {
     vw = canvas.clientWidth || innerWidth; vh = canvas.clientHeight || innerHeight;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); dirty = true;
   }
-  const put = (im, alpha) => {
-    const { width: W, height: H } = canvas, k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+  // Unpack the frames around the current one before they are needed. Doing it while
+  // drawing is what makes a phone stutter. Only a few stay unpacked at a time.
+  const open = new Map();
+  const ready = (centre) => {
+    if (!window.createImageBitmap) return;
+    for (let i = centre - 10; i <= centre + 10; i++) if (frames[i] && !open.has(i)) { open.set(i, null); createImageBitmap(frames[i]).then((b) => (open.has(i) ? open.set(i, b) : b.close()), () => {}); }
+    for (const [i, b] of open) if (Math.abs(i - centre) > 14) { b?.close(); open.delete(i); }
+  };
+  const put = (i, alpha) => {
+    const im = open.get(i) || frames[i], iw = frames[i].naturalWidth, ih = frames[i].naturalHeight;
+    const { width: W, height: H } = canvas, k = Math.max(W / iw, H / ih), w = iw * k, h = ih * k;
     g.globalAlpha = alpha; g.drawImage(im, (W - w) / 2, 0, w, h);
   };
   function draw(t) {
@@ -45,8 +54,9 @@ export async function createFilm({ canvas, calm, mediaURL, onLight }) {
     let a = Math.floor(at), b = Math.min(FRAMES - 1, a + 1);
     while (!frames[a]) a--;
     while (b < FRAMES && !frames[b]) b++;
-    put(frames[a], 1);
-    if (b < FRAMES && b > a) { const mix = (at - a) / (b - a); if (mix > .02) put(frames[b], mix); }
+    ready(a);
+    put(a, 1);
+    if (b < FRAMES && b > a) { const mix = (at - a) / (b - a); if (mix > .02) put(b, mix); }
     onLight?.(track1(LIGHT, t));
   }
   function frame(ms) {
@@ -54,7 +64,7 @@ export async function createFilm({ canvas, calm, mediaURL, onLight }) {
     requestAnimationFrame(frame);
     const dt = Math.min((ms - prev) / 1000, 1 / 20); prev = ms;
     const before = cur;
-    cur += (goal - cur) * (calm ? 1 : 1 - Math.exp(-dt * 7));
+    cur += (goal - cur) * (calm ? 1 : 1 - Math.exp(-dt * (tight ? 22 : 7)));
     if (Math.abs(goal - cur) < .002) cur = goal;
     if (!dirty && before === cur) return;
     dirty = false; draw(cur); api.onframe?.(cur);
@@ -65,7 +75,7 @@ export async function createFilm({ canvas, calm, mediaURL, onLight }) {
 
   const api = {
     active: false,
-    setGoal(t) { goal = clamp(t, 0, LENGTH); },
+    setGoal(t, exact = false) { goal = clamp(t, 0, LENGTH); tight = exact; },
     jump(t) { goal = cur = clamp(t, 0, LENGTH); dirty = true; },
     play() { api.active = true; if (running || document.hidden) return; running = true; prev = performance.now(); requestAnimationFrame(frame); },
     stop() { api.active = false; running = false; },

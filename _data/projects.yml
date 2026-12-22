@@ -31,8 +31,9 @@ featured:
   - id: "telemetry"
     title: "Reading a Lexus over CAN bus"
     summary: >-
-      For my 2023 capstone at Arcadia, I plugged into a 2016 Lexus, pulled data
-      straight from the car, and put it on a dashboard you can open in a browser.
+      For our 2023 capstone at Arcadia, a teammate and I plugged into a 2016 Lexus,
+      pulled data straight from the car, and put it on a dashboard you can open in
+      a browser.
     scene_steps:
       - ["Collect", "I wrote C++ firmware for a Carloop adapter that asks the car for RPM, speed and engine load."]
       - ["Display", "The readings go through Particle Cloud into InfluxDB, and I charted them in Grafana."]

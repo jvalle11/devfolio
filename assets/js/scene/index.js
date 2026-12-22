@@ -1,21 +1,22 @@
 // Renderer, lights, lens and the frame loop. Scroll position in, picture out.
 import * as T from '../../vendor/three.min.js';
 import { CAMERA, CHAPTERS, LIGHT, LENGTH } from './timeline.js';
-import { clamp, lerp, ease, span } from './util.js';
+import { clamp, lerp, ease, span, track1 } from './util.js';
 import { buildBoard } from './board.js';
 import { processor, automation, telemetry, lens, scripting, memory, laptop } from './parts.js';
 
 const DAY = new T.Color('#d6d6d2'), NIGHT = new T.Color('#0f1113');
 const FOV = 30;
 
-export async function createScene({ canvas, labels, roles, tools, person, freeArea, calm, mediaURL, onLight, onOpen }) {
+// `lite` draws straight to the screen, with no HDR buffer or glow, for weaker or fussier GPUs.
+export async function createScene({ canvas, labels, roles, tools, person, freeArea, calm, lite, mediaURL, onLight, onOpen }) {
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const lowPower = coarse || (navigator.hardwareConcurrency || 8) <= 4;
+  const lowPower = lite || coarse || (navigator.hardwareConcurrency || 8) <= 4;
 
-  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: !!lite, powerPreference: lite ? 'default' : 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.toneMapping = T.NoToneMapping;
+  renderer.toneMapping = lite ? T.NeutralToneMapping : T.NoToneMapping;
   renderer.info.autoReset = false;
 
   const scene = new T.Scene();
@@ -25,7 +26,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
 
   const key = new T.DirectionalLight(0xfff6ea, 2.6);
   key.position.set(-12, 24, 9); key.castShadow = true;
-  key.shadow.mapSize.setScalar(lowPower ? 1536 : 3072);
+  key.shadow.mapSize.setScalar(lite ? 1024 : lowPower ? 1536 : 3072);
   Object.assign(key.shadow.camera, { left: -19, right: 19, top: 17, bottom: -17, near: 1, far: 60 });
   key.shadow.radius = 5; key.shadow.normalBias = .03; key.shadow.bias = -.0004;
   const lamp = new T.PointLight(0xdfe8ff, 0, 40, 1.6);
@@ -73,14 +74,14 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
 
   // ---- picture: HDR buffer with depth, soft focus, bloom, tone map
   const size = new T.Vector2();
-  const hdr = { type: T.HalfFloatType, samples: 4 };
-  const main = new T.WebGLRenderTarget(4, 4, { ...hdr, depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) });
+  let dpr = Math.min(devicePixelRatio || 1, lowPower ? 1.5 : 1.75), focusOn = !coarse && !lite, bloomOn = !lite;
+  // Only soft focus reads depth. Phones skip it, so they never allocate the texture.
+  const main = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4, ...(focusOn && { depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) }) });
   const soft = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
   const focusMat = new T.ShaderMaterial(focusShader(camera));
   const quad = new T.FullScreenQuad(focusMat);
   const bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), .3, .55, .9);
   const output = new T.OutputPass(); output.renderToScreen = true;
-  let dpr = Math.min(devicePixelRatio || 1, lowPower ? 1.5 : 1.75), focusOn = !coarse, bloomOn = true;
 
   let vw = 1, vh = 1, path = () => [];
   // Free screen area for each chapter, measured from the real text, as fractions.
@@ -98,7 +99,8 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     vw = canvas.clientWidth || innerWidth; vh = canvas.clientHeight || innerHeight;
     renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false);
     renderer.getDrawingBufferSize(size);
-    main.setSize(size.x, size.y); soft.setSize(size.x, size.y); bloom.setSize(size.x / 2, size.y / 2);
+    if (!lite) { main.setSize(size.x, size.y); bloom.setSize(size.x / 2, size.y / 2); }
+    if (focusOn) soft.setSize(size.x, size.y);
     focusMat.uniforms.uPx.value.set(1 / size.x, 1 / size.y); focusMat.uniforms.uMax.value = 9 * size.y / 1000;
     camera.aspect = vw / vh; layout(); dirty = true;
   }
@@ -172,6 +174,7 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
 
   function draw() {
     renderer.info.reset();
+    if (lite) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     const post = focusOn || bloomOn;
     renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
     let buf = main;
@@ -250,6 +253,11 @@ export async function createScene({ canvas, labels, roles, tools, person, freeAr
     still(t, time = 1) { goal = cur = t; pose(t, time); draw(); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
     resize, refit() { layout(); dirty = true; },
   };
+  // Draw the opening frame and look at it, so a browser that fails silently is caught here.
+  pose(0, 1); draw();
+  const gl = renderer.getContext(), px = new Uint8Array(4);
+  gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  if (gl.isContextLost() || px[0] < 90) { renderer.dispose(); throw new Error(`first frame came out as ${[...px]}${gl.isContextLost() ? ', context lost' : ''}`); }
   return api;
 }
 
@@ -273,11 +281,6 @@ function slope(a, b, c, n) {
   const l = (b.v[n] - a.v[n]) / (b.t - a.t), r = (c.v[n] - b.v[n]) / (c.t - b.t);
   return l * r <= 0 ? 0 : 2 * l * r / (l + r);
 }
-function track1(keys, t) {
-  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], ease(t, keys[i - 1][0], keys[i][0]));
-  return keys[keys.length - 1][1];
-}
-
 // ---------------------------------------------------------------- studio reflections
 
 function studio(renderer) {

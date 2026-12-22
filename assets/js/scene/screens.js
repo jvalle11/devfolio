@@ -6,7 +6,9 @@ const FONT = '"Host Grotesk", system-ui, sans-serif', MONO = 'ui-monospace, "SF 
 const INK = '#161716', DIM = '#7b7d79', RULE = '#dcdbd5', PAPER = '#fbfaf7', ACC = '#ff4a1c', OK = '#1f8a5b';
 
 const text = (g, s, x, y, size, { w = 500, c = INK, a = 'left', f = FONT } = {}) => { g.font = `${w} ${size}px ${f}`; g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(s, x, y); };
-const card = (g, x, y, w, h, r = 14, fill = '#fff', stroke = RULE) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } };
+// Canvas roundRect only arrived in Safari 16.
+const round = (g, x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+const card = (g, x, y, w, h, r = 14, fill = '#fff', stroke = RULE) => { g.beginPath(); round(g, x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } };
 const tick = (g, x, y, c = OK, r = 20) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.beginPath(); g.moveTo(x - r * .42, y); g.lineTo(x - r * .08, y + r * .34); g.lineTo(x + r * .46, y - r * .34); g.strokeStyle = '#fff'; g.lineWidth = r * .22; g.lineCap = g.lineJoin = 'round'; g.stroke(); };
 const arrow = (g, x1, y1, x2, y2, c = INK, dash = []) => { g.strokeStyle = c; g.lineWidth = 4; g.setLineDash(dash); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); const a = Math.atan2(y2 - y1, x2 - x1); g.fillStyle = c; g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - 18 * Math.cos(a - .45), y2 - 18 * Math.sin(a - .45)); g.lineTo(x2 - 18 * Math.cos(a + .45), y2 - 18 * Math.sin(a + .45)); g.fill(); };
 
@@ -71,7 +73,7 @@ export const stages = [
 
 // Faces for the connected tools, 512 square.
 const tile = (draw, bg = PAPER) => paint(512, 512, (g) => { g.fillStyle = bg; g.fillRect(0, 0, 512, 512); draw(g); });
-const bar = (g, x, y, w, c = '#d3d2cc', h = 26) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); };
+const bar = (g, x, y, w, c = '#d3d2cc', h = 26) => { g.fillStyle = c; g.beginPath(); round(g, x, y, w, h, h / 2); g.fill(); };
 export const tools = {
   form: () => tile((g) => { for (let i = 0; i < 3; i++) { bar(g, 56, 60 + i * 104, 130 + i * 30, '#8f908b', 18); card(g, 56, 90 + i * 104, 400, 54, 10, '#fff', '#c6c5bf'); } card(g, 56, 390, 190, 72, 36, ACC, null); }),
   hub: () => tile((g) => { g.strokeStyle = '#fff'; g.lineWidth = 16; const p = [[256, 256], [256, 96], [400, 340], [112, 340]]; p.slice(1).forEach(([x, y]) => { g.beginPath(); g.moveTo(256, 256); g.lineTo(x, y); g.stroke(); }); p.forEach(([x, y], i) => { g.beginPath(); g.arc(x, y, i ? 40 : 66, 0, 7); g.fillStyle = i ? '#fff' : ACC; g.fill(); }); }, '#161716'),

@@ -1,6 +1,6 @@
 // Rebuild assets/vendor/three.min.js after changing this list:
 //   npm i --no-save three@0.188.0 esbuild
-//   npx esbuild tools/three-entry.js --bundle --minify --format=esm --outfile=assets/vendor/three.min.js
+//   npx esbuild tools/three-entry.js --bundle --minify --format=esm --target=safari15 --outfile=assets/vendor/three.min.js
 export { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, InstancedMesh, Object3D, Vector2, Vector3, Matrix4, Color, Shape, Path, CatmullRomCurve3,
  BoxGeometry, PlaneGeometry, CylinderGeometry, LatheGeometry, TubeGeometry, ExtrudeGeometry, RingGeometry, CircleGeometry, SphereGeometry, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute,
  MeshStandardMaterial, MeshPhysicalMaterial, MeshBasicMaterial, ShadowMaterial, ShaderMaterial, CanvasTexture, VideoTexture, TextureLoader, DepthTexture, WebGLRenderTarget, PMREMGenerator,

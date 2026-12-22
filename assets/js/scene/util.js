@@ -18,3 +18,9 @@ export function rng(seed) {
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// A value that eases between [time, value] keys.
+export function track1(keys, t) {
+  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], ease(t, keys[i - 1][0], keys[i][0]));
+  return keys[keys.length - 1][1];
+}

@@ -2,7 +2,7 @@ _site/
 _preview/
 .jekyll-cache/
 .sass-cache/
-vendor/
+/vendor/
 .bundle/
 *.gem
 .DS_Store

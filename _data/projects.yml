@@ -6,26 +6,26 @@ featured:
   - id: "delivery"
     title: "Leading AI rollouts at AJAIA"
     summary: >-
-      I was the Technical Project Manager between clients, product and engineering.
-      I turned client workflows, feedback and support issues into requirements, test
-      plans and launch schedules, and stayed involved after release.
+      As Technical Project Manager, I worked between clients, product and engineering.
+      Client workflows, feedback and support issues became requirements, test plans
+      and launch schedules, and my work continued after release.
     scene_steps: &stages
-      - ["Discovery", "I mapped the current workflow with the people who ran it and marked where time and information were getting lost."]
-      - ["Requirements", "I kept scope, owners, dependencies and open questions in one tracker, with an acceptance check for each requirement."]
-      - ["Development", "I worked with product and engineering to set priorities, clear blockers and settle scope questions while features were being built."]
-      - ["Testing", "I checked each release against the agreed criteria and sent problems back to engineering before launch."]
-      - ["Rollout", "I coordinated pilots, account access and onboarding, and wrote the guides people used to get started."]
-      - ["Maintenance", "I followed usage and support issues after launch and turned what came up into the next set of fixes."]
+      - ["Discovery", "Mapped the current workflow with the people who ran it, and marked where time and information were getting lost."]
+      - ["Requirements", "One tracker held the scope, owners, dependencies and open questions, with an acceptance check for each requirement."]
+      - ["Development", "Set priorities, cleared blockers and settled scope questions with product and engineering while features were being built."]
+      - ["Testing", "Checked each release against the agreed criteria. Problems went back to engineering before launch."]
+      - ["Rollout", "Coordinated pilots, account access and onboarding, along with the written guides people used to get started."]
+      - ["Maintenance", "Usage and support issues after launch decided the next set of fixes."]
     steps: *stages
     credit: "The screens show a sample project, not client work."
 
   - id: "automation"
     title: "Automation for small businesses"
     summary: >-
-      I co-founded Business Solutions Agency and lead its development. I connect a
-      company's website to the tools behind it, so a single form submission can update
-      the CRM, book the calendar, send the email, raise the invoice and open a support
-      ticket.
+      Client work through Business Solutions Agency, where I'm co-founder and lead
+      developer. Connecting a company's website to the tools behind it means a single form
+      submission can update the CRM, book the calendar, send the email, raise the invoice
+      and open a support ticket.
     facts:
       - ["My role", "Co-founder and lead developer, from the first call with the owner through build, launch, training and support."]
       - ["Built with", "WordPress, GoHighLevel, PHP, JavaScript, Python, AWS, Cloudways, APIs and webhooks."]
@@ -36,8 +36,8 @@ featured:
       For my 2023 capstone at Arcadia, I plugged into a 2016 Lexus, read its engine
       data and charted it on a browser dashboard.
     scene_steps:
-      - ["Collect", "I wrote the C++ firmware for a Carloop adapter. It asks the car for RPM, speed, engine load and throttle, then decodes each reply."]
-      - ["Display", "Readings go over Wi-Fi to Particle Cloud, into InfluxDB on a cloud server, and onto the Grafana dashboard I recorded on a night drive."]
+      - ["Collect", "My C++ firmware on a Carloop adapter asks the car for RPM, speed, engine load and throttle, then decodes each reply."]
+      - ["Display", "Readings go over Wi-Fi to Particle Cloud, into InfluxDB on a cloud server, and onto a Grafana dashboard, recorded here on a night drive."]
     credit: >-
       Car model based on “2014 Lexus IS F-Sport (XE30)” by supercarmodels on Sketchfab,
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC Attribution</a>, modified.
@@ -52,20 +52,20 @@ featured:
       Two Python projects. One measures how closely two faces match, and the other
       turns a scanned business card into contact details you can copy.
     scene_steps:
-      - ["Load the image", "OpenCV reads a file or a webcam frame into an array of pixel values. This one is my own headshot."]
+      - ["Load the image", "OpenCV reads a file or a webcam frame into an array of pixel values. The photo here is my own headshot."]
       - ["Find the face", "Detection runs before any matching, so a frame with nobody in it gets caught here instead of producing a bad score."]
-      - ["Turn it into numbers", "FaceNet reduces the face to a list of numbers. I compare two lists with cosine similarity to rank how alike the photos are."]
+      - ["Turn it into numbers", "FaceNet reduces the face to a list of numbers. Comparing two lists with cosine similarity ranks how alike the photos are."]
       - ["Read a card", "OpenCV cleans up the scan, Tesseract reads the text, and the script sorts out the name, email and links."]
     facts:
-      - ["Face similarity", "I rank FaceNet embeddings against a small image set by cosine similarity, and handle photos where no face is found."]
+      - ["Face similarity", "FaceNet embeddings are ranked against a small image set by cosine similarity. Photos with no face in them are handled separately."]
       - ["Card reader", "OpenCV corrects the scan before Tesseract reads it, which matters most on noisy or uneven images."]
 
   - id: "scripting"
     title: "FiveM server scripting"
     summary: >-
       This Lua client script replaces the server's default spawn. Players load in at
-      coordinates I set, with a chosen character model and a welcome message in chat.
-      After each change I refreshed the resource and joined the server to test it.
+      set coordinates, with a chosen character model and a welcome message in chat.
+      Every change was tested by refreshing the resource and joining the server.
 
 # Everything that can be opened full size. Order is the order in the viewer.
 media:
